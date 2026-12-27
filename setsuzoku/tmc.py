@@ -108,7 +108,7 @@ class Shutai:
         self.tame = [x for x in self.tame if x not in r]; return r
     def owaru(self):
         for x in self.tame:                      # 使わずに終わったものも、届いたことは残す
-            self.danmen(); self.kaku(f"③ 『{x.siki if x.shubetsu == '報告' else f'●{x.shubetsu}の受領({x.id})'}』_{self.na}")
+            self.danmen(); self.kaku(f"③ 『{x.siki if x.shubetsu == '報告' else f'●{x.shubetsu}の受領({x.id})'}』_{self.fu}")
         if not self.gyo: self.gyo = ["", f"({self.na}, {self.keiro}, τ{self.tfu}0):"]   # 何も無かった帳簿も、在ることは残す
         open(self.kami, "w", encoding="utf-8").write("\n".join(self.gyo) + "\n")
         open(self.kami + ".l1", "w", encoding="utf-8").write("".join(x + "\n" for x in self.hyou))

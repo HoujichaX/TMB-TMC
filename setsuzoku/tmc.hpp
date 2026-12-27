@@ -119,7 +119,7 @@ public:
         return r;
     }
     void owaru() {
-        for (auto& x : tame) { danmen(); kaku("③ 『" + (x.shubetsu == "報告" ? x.siki : "●" + x.shubetsu + "の受領(" + x.id + ")") + "』_" + na); }
+        for (auto& x : tame) { danmen(); kaku("③ 『" + (x.shubetsu == "報告" ? x.siki : "●" + x.shubetsu + "の受領(" + x.id + ")") + "』_" + fu()); }
         if (gyo.empty()) gyo = {"", "(" + na + ", " + keiro + ", τ" + tfu() + "0):"};
         std::ofstream f(kami); for (auto& g : gyo) f << g << "\n"; f.close();
         std::ofstream h(kami + ".l1"); for (auto& x : hyou) h << x << "\n"; h.close(); std::cout << "終" << std::endl; }

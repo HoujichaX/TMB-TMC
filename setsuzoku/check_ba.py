@@ -136,4 +136,23 @@ for ba,k in SEKAI+TASU:
             if chigai<=5: print("違い",ba,wari,d,[z for z in zip(a[d[0]].split("\n"),moto[d[0]].split("\n")) if z[0]!=z[1]][:2])
 t(f"割り当ての入れ替え × 世界{len(SEKAI+TASU)} で帳簿と記録票が一字も変わらない",chigai==0,(chigai,kazu))
 t("入れ替えは全通り",{b:3**len(yakuwari(b)) for b in FURI}=={"C":27,"D":9,"E":3,"F":3,"G":27,"H":27} and kazu==sum(3**len(yakuwari(b))-1 for b,_ in SEKAI+TASU),kazu)
+# ── 使わずに終わった受領。主体の名前が A′ のときも、場には _{A′} で添える ──
+def uke(R): return [l.strip() for x in ("A","B","A′") for l in R[x].split("\n") if "の受領(" in l]
+for nm,tomo,aru in (("記録が二重","A","●記録"),("受諾が二重","B","●受諾_{B→A′}")):
+    moto=None
+    for g in CMD:
+        R=ugokasu("G",[g]*3,dict(futae=[(tomo,aru)])); e=G.check(G.load(kei("03g")+"".join(R[x] for x in ("A","B","A′"))))
+        t(f"G {nm}({g}): 違反なし",not e,e)
+        t(f"G {nm}({g}): 受領が A′ の場に残る",len(uke(R))==1 and uke(R)[0].endswith("』_{A′}"),uke(R))
+        moto=moto or R; t(f"G {nm}({g}): 帳簿が Python と同じ",R==moto)
+# 経路の世界では作れない残り方(使わない報告・宛先違い・環境判定)は、A′ に直接渡す
+TODOKU=["@\tZ1\t報告\t●提案_{X→A′}(点検)","@\tZ2\t報告\t●提案_{X→A}(点検)","@\tZ3\t環境判定\t●環境判定(Z3, 機構エラー)","▷\t作業窓の終わり"]
+moto=None
+for g in CMD:
+    n+=1; p=f"{W}/{n}.tmb"
+    subprocess.run(CMD[g]+["G","A′",p],input="".join(x+"\n" for x in TODOKU[-1:]+TODOKU),capture_output=True,text=True,encoding="utf-8",check=True)
+    s=open(p,encoding="utf-8").read(); e=G.check(G.load(s)); L=[l.strip() for l in s.split("\n") if l.startswith("  ③")]
+    t(f"G 残り方三つ({g}): 違反なし",not e,e)
+    t(f"G 残り方三つ({g}): どれも _{{A′}}",len(L)==3 and all(l.endswith("』_{A′}") for l in L),L)
+    moto=moto or s; t(f"G 残り方三つ({g}): 帳簿が Python と同じ",s==moto)
 shutil.rmtree(W); print(f"接続試験03: OK {ok} / NG {ng}(実行 {n} 回)"); sys.exit(bool(ng))

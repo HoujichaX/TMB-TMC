@@ -118,7 +118,7 @@ impl Shutai {
         for x in std::mem::take(&mut self.tame) {
             self.danmen();
             let s = if x.shubetsu == "報告" { x.siki } else { format!("●{}の受領({})", x.shubetsu, x.id) };
-            let na = self.na.clone(); self.kaku(&format!("③ 『{s}』_{na}"));
+            let fu = self.fu(); self.kaku(&format!("③ 『{s}』_{fu}"));
         }
         if self.gyo.is_empty() { self.gyo = vec![String::new(), format!("({}, {}, τ{}0):", self.na, self.keiro, self.tfu())] }
         fs::write(&self.kami, self.gyo.join("\n") + "\n").unwrap();
