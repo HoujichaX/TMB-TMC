@@ -20,6 +20,14 @@ pub fn okuri(s: &str) -> Option<(String, String)> {
     let r = &r[a + 2..]; let (o, t) = r[..r.find('}')?].split_once('→')?;
     Some((o.into(), t.into()))
 }
+/// 受領として帳簿に書く式(接続仕様 §4 の表)。環境判定は届いた式そのもの ●環境判定(番号, 機構エラー)。
+pub fn uketori(t: &Mono) -> String {
+    match t.shubetsu.as_str() {
+        "重複" => format!("●重複受領({})", t.id),
+        "宛先違い" => format!("●宛先違いの受領({})", t.id),
+        _ => t.siki.clone(),
+    }
+}
 pub struct Shutai { pub na: String, keiro: String, kami: String, gyo: Vec<String>, n: u32, k: u32, mita: HashSet<String>, tame: Vec<Mono>, tau: String, hyou: Vec<String>, atai: HashMap<String, f64>, tani: HashMap<String, String>, jisho: std::collections::HashSet<String> }
 impl Shutai {
     pub fn new(na: &str, keiro: &str, kami: &str) -> Self {
@@ -41,7 +49,7 @@ impl Shutai {
     pub fn kaku(&mut self, s: &str) { self.gyo.push(format!("  {s}")); }
     pub fn dasu(&mut self, ate: &str, s: &str) -> Hikae { self.dasu_ato(ate, s, "") }
     pub fn dasu_ato(&mut self, ate: &str, s: &str, ato: &str) -> Hikae {
-        self.n += 1; let i = format!("{}{}", self.na, self.n);
+        self.n += 1; let i = format!("{}{}", self.tfu(), self.n);
         self.kaku(&format!("①{}{s}{ato}", if s.starts_with('【') { "" } else { " " }));
         okuru(&format!("①\t{i}\t{ate}\t{s}")); Hikae(i)
     }
@@ -74,7 +82,7 @@ impl Shutai {
     fn fu(&self) -> String {
         if self.na.chars().all(char::is_alphanumeric) { self.na.clone() } else { format!("{{{}}}", self.na) }
     }
-    fn tfu(&self) -> &str { if self.na.chars().all(char::is_alphanumeric) { &self.na } else { "D" } }   // 断面のラベルの接頭(tmc.py と同じ)
+    fn tfu(&self) -> &str { if self.na.chars().all(char::is_alphanumeric) { &self.na } else { "D" } }   // 断面のラベルと控えの番号の接頭(tmc.py と同じ)
     /// 見出しの経路を替える。成立を観測してからでないと、検査器(R11)が弾く。
     pub fn keiro_kaeru(&mut self, r: &str) { self.keiro = r.into(); }
     pub fn matsu(&mut self) -> Uke { okuru("待つ"); self.yomu() }
@@ -117,7 +125,7 @@ impl Shutai {
     pub fn owaru(mut self) {
         for x in std::mem::take(&mut self.tame) {
             self.danmen();
-            let s = if x.shubetsu == "報告" { x.siki } else { format!("●{}の受領({})", x.shubetsu, x.id) };
+            let s = uketori(&x);
             let fu = self.fu(); self.kaku(&format!("③ 『{s}』_{fu}"));
         }
         if self.gyo.is_empty() { self.gyo = vec![String::new(), format!("({}, {}, τ{}0):", self.na, self.keiro, self.tfu())] }

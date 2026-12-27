@@ -26,11 +26,17 @@ class Mado:                                  # ▷ 作業窓の終わり。届�
 def okuri(siki):
     m = re.match(r"●[^_(]+_\{([^→{}]+)→([^→{}]+)\}", siki); return m.groups() if m else None
 
+def uketori(t):
+    """受領として帳簿に書く式(接続仕様 §4 の表)。環境判定は届いた式そのもの ●環境判定(番号, 機構エラー)。"""
+    if t.shubetsu == "重複": return f"●重複受領({t.id})"
+    if t.shubetsu == "宛先違い": return f"●宛先違いの受領({t.id})"
+    return t.siki
+
 class Shutai:
     def __init__(self, na, keiro, kami):
         self.na, self.keiro, self.kami = na, keiro, kami
         self.fu = na if na.isalnum() else "{" + na + "}"   # 場に添える形。A′ のような名前は { } で括る
-        self.tfu = na if na.isalnum() else "D"             # 断面のラベルの接頭。帳簿ごとの局所の順序
+        self.tfu = na if na.isalnum() else "D"             # 断面のラベルと控えの番号の接頭。A′ は D
         self.gyo, self.n, self.k, self.mita, self.tame = [], 0, 0, set(), []
         self.hyou, self.atai, self.tani = [], {}, {}   # 記録票(Layer1)と、届いた値・単位
         self.jisho = set()                       # Layer2 の辞書にある流れの名前
@@ -73,7 +79,7 @@ class Shutai:
     def kaku(self, siki): self.gyo.append("  " + siki)
     def dasu(self, ate, siki, ato=""):
         """① を出す。返すのは控えの番号だけで、届いたか・叶ったかは返さない。"""
-        self.n += 1; i = f"{self.na}{self.n}"
+        self.n += 1; i = f"{self.tfu}{self.n}"
         self.kaku("①" + ("" if siki[0] == "【" else " ") + siki + ato)
         print("①", i, ate, siki, sep="\t", flush=True); return i
     def matsu(self):
@@ -108,7 +114,7 @@ class Shutai:
         self.tame = [x for x in self.tame if x not in r]; return r
     def owaru(self):
         for x in self.tame:                      # 使わずに終わったものも、届いたことは残す
-            self.danmen(); self.kaku(f"③ 『{x.siki if x.shubetsu == '報告' else f'●{x.shubetsu}の受領({x.id})'}』_{self.fu}")
+            self.danmen(); self.kaku(f"③ 『{uketori(x)}』_{self.fu}")
         if not self.gyo: self.gyo = ["", f"({self.na}, {self.keiro}, τ{self.tfu}0):"]   # 何も無かった帳簿も、在ることは残す
         open(self.kami, "w", encoding="utf-8").write("\n".join(self.gyo) + "\n")
         open(self.kami + ".l1", "w", encoding="utf-8").write("".join(x + "\n" for x in self.hyou))

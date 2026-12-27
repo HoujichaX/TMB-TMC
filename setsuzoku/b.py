@@ -8,7 +8,7 @@ while True:
     if isinstance(x, Mado): break
     if not isinstance(x, Todoita): continue
     if x.shubetsu != "報告":                      # 届いたことは残す。中身は使わない
-        b.danmen(); b.kaku(f"③ 『●{x.shubetsu}の受領({x.id})』_B"); continue
+        b.danmen(); b.kaku(f"③ 『{uketori(x)}』_B"); continue
     if x.siki.startswith("●委託_"):
         t = b.danmen(); b.kaku(f"③ 『{x.siki}』_B")
         b.kaku(f"『{x.siki}』_B + ○先行履歴_B ↺ ⇒ ●判断_B(受諾 ∣ ◫, {t})")

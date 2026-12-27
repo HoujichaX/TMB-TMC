@@ -41,10 +41,16 @@ inline std::optional<std::pair<S, S>> okuri(const S& s) {
     if (a == S::npos || b == S::npos || y == S::npos || y > b || k < a) return {};
     return std::pair{s.substr(a + 2, y - a - 2), s.substr(y + S("→").size(), b - y - S("→").size())};
 }
+// 受領として帳簿に書く式(接続仕様 §4 の表)。環境判定は届いた式そのもの ●環境判定(番号, 機構エラー)
+inline S uketori(const Todoita& t) {
+    if (t.shubetsu == "重複") return "●重複受領(" + t.id + ")";
+    if (t.shubetsu == "宛先違い") return "●宛先違いの受領(" + t.id + ")";
+    return t.siki;
+}
 class Shutai {
     S na, keiro, kami; std::vector<S> gyo; int n = 0, k = 0; std::set<S> mita; std::vector<Todoita> tame; S tau; std::vector<S> hyou; std::map<S, double> atai; std::map<S, S> tani; std::set<S> jisho;
     S fu() const { return eisuuji(na) ? na : "{" + na + "}"; }
-    S tfu() const { return eisuuji(na) ? na : "D"; }   // 断面のラベルの接頭(tmc.py と同じ。A′ は D)
+    S tfu() const { return eisuuji(na) ? na : "D"; }   // 断面のラベルと控えの番号の接頭(tmc.py と同じ。A′ は D)
     static std::vector<S> kiru(const S& l) {
         std::vector<S> r{""}; for (char c : l) if (c == '\t') r.push_back(""); else r.back() += c; return r;
     }
@@ -85,7 +91,7 @@ public:
     void keiro_kaeru(const S& r) { keiro = r; }   // 成立を観測してからでないと、検査器(R11)が弾く
     void kaku(const S& s) { gyo.push_back("  " + s); }
     Hikae dasu(const S& ate, const S& s, const S& ato = "") {
-        S i = na + std::to_string(++n);
+        S i = tfu() + std::to_string(++n);
         kaku(S("①") + (s.rfind("【", 0) == 0 ? "" : " ") + s + ato);
         std::cout << "①\t" << i << "\t" << ate << "\t" << s << std::endl; return {i};
     }
@@ -133,7 +139,7 @@ public:
         return r;
     }
     void owaru() {
-        for (auto& x : tame) { danmen(); kaku("③ 『" + (x.shubetsu == "報告" ? x.siki : "●" + x.shubetsu + "の受領(" + x.id + ")") + "』_" + fu()); }
+        for (auto& x : tame) { danmen(); kaku("③ 『" + uketori(x) + "』_" + fu()); }
         if (gyo.empty()) gyo = {"", "(" + na + ", " + keiro + ", τ" + tfu() + "0):"};
         std::ofstream f(kami); for (auto& g : gyo) f << g << "\n"; f.close();
         std::ofstream h(kami + ".l1"); for (auto& x : hyou) h << x << "\n"; h.close(); std::cout << "終" << std::endl; }

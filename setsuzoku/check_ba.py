@@ -137,7 +137,7 @@ for ba,k in SEKAI+TASU:
 t(f"割り当ての入れ替え × 世界{len(SEKAI+TASU)} で帳簿と記録票が一字も変わらない",chigai==0,(chigai,kazu))
 t("入れ替えは全通り",{b:3**len(yakuwari(b)) for b in FURI}=={"C":27,"D":9,"E":3,"F":3,"G":27,"H":27} and kazu==sum(3**len(yakuwari(b))-1 for b,_ in SEKAI+TASU),kazu)
 # ── 使わずに終わった受領。主体の名前が A′ のときも、場には _{A′} で添える ──
-def uke(R): return [l.strip() for x in ("A","B","A′") for l in R[x].split("\n") if "の受領(" in l]
+def uke(R): return [l.strip() for x in ("A","B","A′") for l in R[x].split("\n") if "受領(" in l]
 for nm,tomo,aru in (("記録が二重","A","●記録"),("受諾が二重","B","●受諾_{B→A′}")):
     moto=None
     for g in CMD:
@@ -154,7 +154,21 @@ for g in CMD:
     s=open(p,encoding="utf-8").read(); e=G.check(G.load(s)); L=[l.strip() for l in s.split("\n") if l.startswith("  ③")]
     t(f"G 残り方三つ({g}): 違反なし",not e,e)
     t(f"G 残り方三つ({g}): どれも _{{A′}}",len(L)==3 and all(l.endswith("』_{A′}") for l in L),L)
+    t(f"G 残り方三つ({g}): 受領の名前は §4 の表の形",L==["③ 『"+x+"』_{A′}" for x in ("●提案_{X→A′}(点検)","●宛先違いの受領(Z2)","●環境判定(Z3, 機構エラー)")],L)
     moto=moto or s; t(f"G 残り方三つ({g}): 帳簿が Python と同じ",s==moto)
+# ── A′ の控えの番号は D1(断面のラベル τD1 と同じ D)。A′ の ① が受領の行に番号で載っても読める ──
+for nm,k,basho,gyou in (("A′ の委託に経路が不調を知らせる",dict(fucho=[("A′","●委託")]),"A′","③ 『●環境判定(D1, 機構エラー)』_{A′}"),
+                        ("A′ の委託が二重に届く",dict(futae=[("A′","●委託")]),"B","③ 『●重複受領(D1)』_B")):
+    moto=None
+    for g in CMD:
+        R=ugokasu("G",[g]*3,k); moto=moto or R
+        pr=G.load(kei("03g")+"".join(R[x] for x in ("A","B","A′"))); e=G.check(pr)
+        sh=G.shoukai(pr,[(x,l) for x in ("A","B","A′") for l in R[x+".l1"].split("\n") if l])
+        L=[l.strip() for l in R[basho].split("\n")]
+        t(f"G {nm}({g}): 違反なし",not e,e)
+        t(f"G {nm}({g}): 記録票と帳簿が合う",not sh,sh)
+        t(f"G {nm}({g}): 番号は D1 で、表の名前で残る",L.count(gyou)==1,L)
+        t(f"G {nm}({g}): 帳簿と記録票が Python と同じ",R==moto)
 # ── 二文字の名前。場の添え方と断面のラベルが三言語で同じになること ──
 # 場面の役に二文字の名前は無いので、TMC を直接呼ぶ
 open(W+"/na.cpp","w",encoding="utf-8").write('#include "'+D+'/tmc.hpp"\nint main(int,char**v){tmc::Shutai s("AB","R1",v[1]); s.danmen(); s.yakusu("◫idea","h","時刻"); s.atsumeru({}); s.owaru();}')
