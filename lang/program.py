@@ -124,7 +124,8 @@ def keiyaku_ihan(src, l, keiyaku):
         R = leaf(k[2]); Ls = [z for x in parts(k[1]) for z in shin(x)]
         def hit(c): return any(match(L, c) if L[0].startswith("位相項") and c[0].startswith("位相項")
                                else T._src(L) == T._src(c) for L in Ls)
-        if R and match(R[0], l) and all(hit(c) for x in src for c in shin(x)): return k
+        # 右辺は位相記号(● ○ ⊘)まで同じときだけ当たる(doc2:662)。左辺の記号は比べていない(未決)
+        if R and R[0][1] == l[1] and match(R[0], l) and all(hit(c) for x in src for c in shin(x)): return k
     return None
 
 def stmts(tree):
