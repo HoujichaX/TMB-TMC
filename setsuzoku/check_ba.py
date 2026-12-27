@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """接続試験03。03-C〜H を動かし、帳簿を TMB の検査器と記録票の照合に掛ける。"""
-import sys,os,re,tempfile,shutil
+import sys,os,re,tempfile,shutil,subprocess,itertools
 D=os.path.dirname(os.path.abspath(__file__)); sys.path[:0]=[D,D+'/../lang']; sys.dont_write_bytecode=True
 import program as G
 from keiro import hashiru
@@ -13,10 +13,21 @@ def kei(f):
     s=open(f"{D}/../proto03/{f}.tmb",encoding="utf-8").read(); i=s.index("契約:")
     return s[i:s.index("\n(",i)]+"\n"
 FURI={"C":"ABC","D":"AC","E":"A","F":"A","G":"A B A′","H":"A B X"}
+r=subprocess.run(["g++","-std=c++20","-Wall","-Wextra","-Werror","-O1",D+"/ba.cpp","-o",W+"/cpp"],capture_output=True,text=True); t("C++ ビルド",r.returncode==0,r.stderr[:2000])
+r=subprocess.run(["rustc","--edition","2021","-A","dead_code","-D","warnings","-O",D+"/ba.rs","-o",W+"/rs"],capture_output=True,text=True); t("Rust ビルド",r.returncode==0,r.stderr[:3000])
+CMD={"py":[sys.executable,D+"/ba.py"],"cpp":[W+"/cpp"],"rs":[W+"/rs"]}
+def yakuwari(ba): return FURI[ba].split() if " " in FURI[ba] else list(FURI[ba])
+def ugokasu(ba,wari,k):
+    """役ごとの言語を wari で決めて一度動かし、(役の帳簿と記録票)を返す。"""
+    global n; n+=1; d=f"{W}/{n}"; os.mkdir(d)
+    y=yakuwari(ba)
+    hashiru({x:(CMD[g]+[ba,x],[]) for x,g in zip(y,wari)},d,**k)
+    return {x+s:open(f"{d}/{x}.tmb{s}",encoding="utf-8").read() for x in y for s in ("",".l1")}
+SEKAI=[]                                     # 動かした世界。あとで割り当てを入れ替えて同じ世界を回す
 def yaru(ba,**k):
     global n; n+=1; d=f"{W}/{n}"; os.mkdir(d)
-    y=FURI[ba].split() if " " in FURI[ba] else list(FURI[ba])
-    L=hashiru({x:([sys.executable,D+"/ba.py",ba,x],[]) for x in y},d,**k)
+    y=yakuwari(ba); SEKAI.append((ba,k))
+    L=hashiru({x:(CMD["py"]+[ba,x],[]) for x in y},d,**k)
     R={x:open(f"{d}/{x}.tmb",encoding="utf-8").read() for x in y}
     R["記録票"]=[(x,l) for x in y for l in open(f"{d}/{x}.tmb.l1",encoding="utf-8").read().split("\n") if l]
     pr=G.load(kei("03"+ba.lower())+"".join(R[x] for x in y))
@@ -89,4 +100,36 @@ t("H 終わった拘束を ● に戻さない",A.count("●〒_{A,B}")==1 and A
 R=hashiru_all("終了受諾が届かない","H",ushinau=[("B","●終了受諾")])
 t("H 届くまで拘束は続く","○〒_{A,B}" not in R["A"] and R["A"].count("●〒_{A,B}")==2)
 t("H 当事者で位相が食い違う",("拘束の記載差","〒_{A,B}") in R["突合"],R["突合"])
+# ── 割り当ての入れ替え ──────────────────────────────
+# 上の世界に、通っていない枝と値の書き方を通す世界を足す。ここで見るのは、言語を替えても同じになることだけ
+C3=dict(R1="●稼働",R2="●波形 ●振動値 ●閾値\t振動値=7.2 閾値=5",R3="●停止状態 ●締結値 ●下限\t締結値=45 下限=40")
+D2=dict(R1="●稼働",R3="●締結値\t締結値=31")
+def L(*x): return dict(ushinau=list(x))
+TASU=[
+ ("C",MI(**{**C3,"R1":None})), ("C",{**MI(**C3),**L(("A","●照会_{A→B}"))}), ("C",MI(**{**C3,"R2":None})),
+ ("C",{**MI(**C3),**L(("C","●report_{C→A}(●締結値"))}),
+ ("C",MI(**{**C3,"R2":"●波形 ●振動値 ●閾値\t振動値=12345.6:mm/s 閾値=0.00001:mm/s"})),
+ ("C",MI(**{**C3,"R2":"●波形 ●振動値 ●閾値\t振動値=0.1 閾値=0.0001 a=1e15 b=-0 c=999999999999999.9 d=100 e=0 f=-2.5e-7 g=123456789012345678 h=100000000000000"})),
+ ("C",{**MI(**C3),"futae":[("B","●report")]}), ("C",{**MI(**C3),"fucho":[("A","●照会_{A→B}")]}),
+ ("D",MI(**{**D2,"R1":None})), ("D",MI(**{**D2,"R3":None})),
+ ("D",{**MI(**D2),**L(("C","●停止要求"))}), ("D",{**MI(**D2),**L(("A","●回答"))}), ("D",dict(kikai=[{"R1":None}],**MI(**D2))),
+ ("E",MI(R1=None)), ("E",MI(R1="●Rs",Rs="●振動値")),
+ ("E",dict(kikai=[{"R1":"●Rt","Rt":None}],**MI(R1="●Rs",Rs=None,Rt=None))),
+ ("F",MI(R1=None)), ("F",MI(R1="●稼働")), ("F",dict(kikai=[{"R1":None}],**MI(R1="●稼働 ●超過"))),
+ ("G",MI(R1=None)), ("G",L(("B","●受諾_{B→A}("))), ("G",L(("B","●受諾_{B→A′}"))),
+ ("G",L(("A","●記録"))), ("G",L(("A′","●委託"))),
+ ("H",L(("B","●受諾_{B→A}"))), ("H",L(("A","●委託"))), ("H",L(("A","●終了提案"))),
+ ("H",L(("X","●提案"))), ("H",L(("B","●提案"))),
+]
+chigai=0; kazu=0
+for ba,k in SEKAI+TASU:
+    y=yakuwari(ba); moto=ugokasu(ba,["py"]*len(y),k)
+    for wari in itertools.product(("py","cpp","rs"),repeat=len(y)):
+        if set(wari)=={"py"}: continue
+        kazu+=1; a=ugokasu(ba,wari,k); d=[x for x in moto if a[x]!=moto[x]]
+        if d:
+            chigai+=1
+            if chigai<=5: print("違い",ba,wari,d,[z for z in zip(a[d[0]].split("\n"),moto[d[0]].split("\n")) if z[0]!=z[1]][:2])
+t(f"割り当ての入れ替え × 世界{len(SEKAI+TASU)} で帳簿と記録票が一字も変わらない",chigai==0,(chigai,kazu))
+t("入れ替えは全通り",{b:3**len(yakuwari(b)) for b in FURI}=={"C":27,"D":9,"E":3,"F":3,"G":27,"H":27} and kazu==sum(3**len(yakuwari(b))-1 for b,_ in SEKAI+TASU),kazu)
 shutil.rmtree(W); print(f"接続試験03: OK {ok} / NG {ng}(実行 {n} 回)"); sys.exit(bool(ng))

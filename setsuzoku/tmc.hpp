@@ -30,6 +30,7 @@ inline std::optional<std::pair<S, S>> okuri(const S& s) {
 class Shutai {
     S na, keiro, kami; std::vector<S> gyo; int n = 0, k = 0; std::set<S> mita; std::vector<Todoita> tame; S tau; std::vector<S> hyou; std::map<S, double> atai; std::map<S, S> tani; std::set<S> jisho;
     S fu() const { return na.size() == 1 ? na : "{" + na + "}"; }
+    S tfu() const { return na.size() == 1 ? na : "D"; }   // 断面のラベルの接頭(tmc.py と同じ。A′ は D)
     static std::vector<S> kiru(const S& l) {
         std::vector<S> r{""}; for (char c : l) if (c == '\t') r.push_back(""); else r.back() += c; return r;
     }
@@ -59,7 +60,7 @@ class Shutai {
     }
 public:
     Shutai(S a, S r, S p) : na(a), keiro(r), kami(p) {}
-    S danmen() { S t = "τ" + na + std::to_string(++k); gyo.push_back(""); gyo.push_back("(" + na + ", " + keiro + ", " + t + "):"); tau = t; atai.clear(); tani.clear(); return t; }
+    S danmen() { S t = "τ" + tfu() + std::to_string(++k); gyo.push_back(""); gyo.push_back("(" + na + ", " + keiro + ", " + t + "):"); tau = t; atai.clear(); tani.clear(); return t; }
     // ￠(Layer1) へ降りて比べ、成り立った式を記録票に残す。帳簿へ持ち帰るのは真偽だけ
     bool kurabe(const S& a, const S& en, const S& b) {
         double x = atai.at(a), y = atai.at(b);
@@ -67,6 +68,7 @@ public:
         S g = en == "<" ? ">=" : en == ">" ? "<=" : en == "<=" ? ">" : "<";
         hyou.push_back("比\t" + tau + "\t" + su(x) + (r ? en : g) + su(y) + "\t" + a + "," + b); return r;
     }
+    void keiro_kaeru(const S& r) { keiro = r; }   // 成立を観測してからでないと、検査器(R11)が弾く
     void kaku(const S& s) { gyo.push_back("  " + s); }
     Hikae dasu(const S& ate, const S& s, const S& ato = "") {
         S i = na + std::to_string(++n);
@@ -118,7 +120,7 @@ public:
     }
     void owaru() {
         for (auto& x : tame) { danmen(); kaku("③ 『" + (x.shubetsu == "報告" ? x.siki : "●" + x.shubetsu + "の受領(" + x.id + ")") + "』_" + na); }
-        if (gyo.empty()) gyo = {"", "(" + na + ", " + keiro + ", τ" + na + "0):"};
+        if (gyo.empty()) gyo = {"", "(" + na + ", " + keiro + ", τ" + tfu() + "0):"};
         std::ofstream f(kami); for (auto& g : gyo) f << g << "\n"; f.close();
         std::ofstream h(kami + ".l1"); for (auto& x : hyou) h << x << "\n"; h.close(); std::cout << "終" << std::endl; }
 };

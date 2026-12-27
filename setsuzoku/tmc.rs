@@ -1,5 +1,13 @@
 // RustTMC 最小版。未着は Option の None ではなく、名前を持った値にする。
-pub fn su(v: f64) -> String { format!("{:.15}", v).trim_end_matches('0').trim_end_matches('.').to_string() }
+/// 他の二言語の %.15g と同じ字にする(有効 15 桁。指数が -5 以下か 15 以上なら指数表記)。
+pub fn su(v: f64) -> String {
+    if v.is_nan() { return "nan".into() }
+    if v.is_infinite() { return format!("{v}") }
+    let kezuru = |s: String| if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s };
+    let e = format!("{v:.14e}"); let (kasuu, shisuu) = e.split_once('e').unwrap(); let x: i32 = shisuu.parse().unwrap();
+    if !(-4..15).contains(&x) { format!("{}e{}{:02}", kezuru(kasuu.into()), if x < 0 { '-' } else { '+' }, x.abs()) }
+    else { kezuru(format!("{:.*}", (14 - x) as usize, v)) }
+}
 use std::{collections::{HashMap, HashSet}, fs, io::{self, BufRead, Write}};
 
 #[derive(Clone)] pub struct Mono { pub id: String, pub shubetsu: String, pub siki: String, pub atai: HashMap<String, f64> }
@@ -18,7 +26,7 @@ impl Shutai {
         Shutai { na: na.into(), keiro: keiro.into(), kami: kami.into(), gyo: vec![], n: 0, k: 0, mita: HashSet::new(), tame: vec![], tau: String::new(), hyou: vec![], atai: HashMap::new(), tani: HashMap::new(), jisho: std::collections::HashSet::new() }
     }
     pub fn danmen(&mut self) -> String {
-        self.k += 1; let t = format!("τ{}{}", self.na, self.k);
+        self.k += 1; let t = format!("τ{}{}", self.tfu(), self.k);
         self.gyo.push(String::new()); self.gyo.push(format!("({}, {}, {}):", self.na, self.keiro, t));
         self.tau = t.clone(); self.atai.clear(); self.tani.clear(); t
     }
@@ -66,6 +74,9 @@ impl Shutai {
     fn fu(&self) -> String {
         if self.na.chars().all(char::is_alphanumeric) { self.na.clone() } else { format!("{{{}}}", self.na) }
     }
+    fn tfu(&self) -> &str { if self.na.chars().all(char::is_alphanumeric) { &self.na } else { "D" } }   // 断面のラベルの接頭(tmc.py と同じ)
+    /// 見出しの経路を替える。成立を観測してからでないと、検査器(R11)が弾く。
+    pub fn keiro_kaeru(&mut self, r: &str) { self.keiro = r.into(); }
     pub fn matsu(&mut self) -> Uke { okuru("待つ"); self.yomu() }
     pub fn miru(&mut self) -> Uke { okuru(&format!("見る\t{}", self.keiro)); self.yomu() }
     fn yomu(&mut self) -> Uke {
@@ -109,7 +120,7 @@ impl Shutai {
             let s = if x.shubetsu == "報告" { x.siki } else { format!("●{}の受領({})", x.shubetsu, x.id) };
             let na = self.na.clone(); self.kaku(&format!("③ 『{s}』_{na}"));
         }
-        if self.gyo.is_empty() { self.gyo = vec![String::new(), format!("({}, {}, τ{}0):", self.na, self.keiro, self.na)] }
+        if self.gyo.is_empty() { self.gyo = vec![String::new(), format!("({}, {}, τ{}0):", self.na, self.keiro, self.tfu())] }
         fs::write(&self.kami, self.gyo.join("\n") + "\n").unwrap();
         fs::write(self.kami.clone() + ".l1", self.hyou.iter().map(|x| x.clone() + "\n").collect::<String>()).unwrap();
         okuru("終"); }
