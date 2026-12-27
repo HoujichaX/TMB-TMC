@@ -1,0 +1,21 @@
+# 冷蔵庫モデルの一日を、生活辞書の流れで書く(07.txt:§6)
+# 普遍コア(検査器)はそのまま。差し替えたのは辞書だけ
+
+(A, R生活, τA1):
+  ③ 『●milk ●pork ●rice ●egg ●lettuce ●tomato』_A
+  ●目的_A(一日の食事)
+  一日 = 朝食流 ⇒ 昼食流 ⇒ 夕食流
+
+(A, R生活, τA2):
+  ③ 『●milk_toast』_A
+  ●milk → ○milk ; ●milk_toast
+  《◫満腹》_A
+
+(A, R生活, τA3):    # 細かく見たいときは ￠ で降りる
+  朝食流 ￠(Layer3)
+  昼食流 ￠(Layer1) ゝ カロリー
+
+(A, R生活, τA4):
+  ③ 『●fried_rice』_A
+  ●pork → ○pork ; ●fried_rice
+  〔●fried_rice ∎〕 ⇒ M_A(○fried_rice)

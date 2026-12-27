@@ -1,0 +1,117 @@
+{
+ "format": "tm_state/1",
+ "subject": "player1",
+ "entities": [
+  {
+   "name": "battle_001",
+   "phase": "○",
+   "value": {
+    "level": 2
+   },
+   "decay_pressure": 0,
+   "growth_pressure": 0,
+   "absence": "n/a",
+   "links": [],
+   "meaning": "n/a",
+   "in_memory": false,
+   "ticks_unattended": 0,
+   "reading": null,
+   "reinforcement": 0,
+   "reinforcement_cap": null,
+   "risk_p": null,
+   "history": [
+    {
+     "t": 1797003723.0069094,
+     "op": "✧",
+     "note": "発明: ◫→●",
+     "from": "◫",
+     "to": "●"
+    },
+    {
+     "t": 1797003723.0069244,
+     "op": "turn",
+     "note": "{\"t\": 1, \"who\": \"player\", \"move\": \"ひっかく\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.00693,
+     "op": "turn",
+     "note": "{\"t\": 1, \"who\": \"enemy\", \"move\": \"つるのむち\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069337,
+     "op": "turn",
+     "note": "{\"t\": 2, \"who\": \"player\", \"move\": \"ほのお\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069368,
+     "op": "turn",
+     "note": "{\"t\": 2, \"who\": \"enemy\", \"move\": \"つるのむち\", \"res\": \"外れ\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069396,
+     "op": "turn",
+     "note": "{\"t\": 3, \"who\": \"player\", \"move\": \"ほのお\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.006942,
+     "op": "turn",
+     "note": "{\"t\": 3, \"who\": \"enemy\", \"move\": \"つるのむち\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069444,
+     "op": "turn",
+     "note": "{\"t\": 4, \"who\": \"player\", \"move\": \"かいふく\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069468,
+     "op": "turn",
+     "note": "{\"t\": 4, \"who\": \"enemy\", \"move\": \"つるのむち\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069492,
+     "op": "turn",
+     "note": "{\"t\": 5, \"who\": \"player\", \"move\": \"ほのお\", \"res\": \"命中\"}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.006954,
+     "op": "summary",
+     "note": "{\"winner\": \"player\", \"turns\": 5, \"player_moves\": {\"ひっかく\": 1, \"ほのお\": 3, \"かいふく\": 1}}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0069551,
+     "op": "↻",
+     "note": "バトル終了(○として記録が残る)",
+     "from": "●",
+     "to": "○"
+    }
+   ]
+  }
+ ],
+ "chapters": [
+  [
+   1797003723.0069044,
+   "バトル"
+  ]
+ ],
+ "pending": {}
+}

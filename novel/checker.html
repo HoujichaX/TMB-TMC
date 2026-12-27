@@ -1,0 +1,611 @@
+<title>状態表チェッカー</title>
+<meta name="claude:search" content="短編「僕と犬としょぼい花」の続きを生成AIに書かせるための指示を2通り(時間数学の状態表つき/ふつうの文章)作り、複数のAIの出力を貼って並べて比べるページ。去ったものが断りなく戻る、決まっていないことを決めてしまう、といった規則違反の疑いを機械的に印付けして数える。生成AIの比較・検証用ツール。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+  /* Layout: 上から順に「条件→指示→出力を貼る→結果」の一本道。結果の表が主役で、違反の印は黄の下線だけにする。 */
+  :root { --bg:#EDEFEA; --panel:#F8F9F5; --ink:#1D2622; --muted:#5A675F; --line:#CBD2CA; --accent:#2F6E5E; --mark:#F2D36B; --bad:#A33A2A; --ok:#2F6E5E;
+    --font:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#121816; --panel:#1B2421; --ink:#E4EBE6; --muted:#93A39A; --line:#2D3A36; --accent:#6FC2A8; --mark:#7A6420; --bad:#E58A78; --ok:#6FC2A8; color-scheme: dark; } }
+  :root[data-theme="dark"] { --bg:#121816; --panel:#1B2421; --ink:#E4EBE6; --muted:#93A39A; --line:#2D3A36; --accent:#6FC2A8; --mark:#7A6420; --bad:#E58A78; --ok:#6FC2A8; color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font); line-height:1.7; padding-block:14px;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .app { max-width:980px; margin:0 auto; display:flex; flex-direction:column; gap:18px; }
+  h1 { font-size:clamp(1.4rem,5vw,1.9rem); margin:0; line-height:1.3; }
+  .lead { margin:4px 0 0; color:var(--muted); max-width:44em; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:16px 18px; display:flex; flex-direction:column; gap:12px; min-width:0; }
+  h2 { font-size:1.05rem; margin:0; }
+  .note { margin:0; color:var(--muted); font-size:.86rem; }
+  button, select, input[type=text] { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+  button { cursor:pointer; } button:hover { border-color:var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .primary { background:var(--ink); color:var(--bg); border-color:var(--ink); font-weight:700; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .row label { display:flex; gap:6px; align-items:center; font-size:.92rem; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:760px) { .two { grid-template-columns:1fr; } }
+  .two > div { min-width:0; display:flex; flex-direction:column; gap:6px; }
+  textarea { width:100%; min-height:12em; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; font-size:.84rem; line-height:1.65; resize:vertical; }
+  .slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .slot { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .slot textarea { min-height:11em; }
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:.88rem; }
+  th, td { border-bottom:1px solid var(--line); padding:7px 10px; text-align:left; vertical-align:top; }
+  th { font-weight:500; color:var(--muted); font-size:.8rem; white-space:nowrap; }
+  td.n { font-variant-numeric:tabular-nums; text-align:center; } td.zero { color:var(--ok); } td.pos { color:var(--bad); font-weight:700; }
+  .sym { color:var(--muted); font-size:.8rem; display:block; }
+  .detail { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .detail > div { min-width:0; border:1px solid var(--line); border-radius:6px; padding:10px 12px; background:var(--bg); }
+  .detail h3 { margin:0 0 6px; font-size:.95rem; }
+  .txt { white-space:pre-wrap; overflow-wrap:anywhere; font-size:.88rem; line-height:1.9; }
+  mark { background:var(--mark); color:inherit; border-radius:2px; padding:0 1px; }
+  ul.hits { margin:8px 0 0; padding-left:1.1em; font-size:.82rem; color:var(--muted); }
+  .tag { display:inline-block; font-size:.74rem; border:1px solid var(--line); border-radius:99px; padding:0 8px; color:var(--muted); }
+</style>
+
+<div class="app">
+  <header>
+    <h1>状態表チェッカー</h1>
+    <p class="lead">同じ物語の続きを、時間数学の状態表つきの指示と、ふつうの文章の指示で、それぞれ別のAIに書かせます。持ち帰った文章を貼ると、去ったものが断りなく戻っていないか、決まっていないことを決めていないか、などの疑いを数えて並べます。</p>
+  </header>
+
+  <section>
+    <h2>1. 条件を選ぶ</h2>
+    <div class="row">
+      <label>犬になる? <select id="selA"><option value="0">受ける</option><option value="1">断る</option></select></label>
+      <label>「私のこと、きらい？」 <select id="selB"><option value="0">「そんなに」</option><option value="1">「ううん」</option><option value="2">黙る</option></select></label>
+      <label id="lblC">花 <select id="selC"><option value="0">くわえる</option><option value="1">くわえない</option></select></label>
+      <label id="lblD">翌日の鳩 <select id="selD"><option value="0">頼む</option><option value="1">黙って通り過ぎる</option></select></label>
+    </div>
+    <p class="note">選んだ道のとおりに、物語を最後まで進めた時点の状態から、指示を作ります。</p>
+  </section>
+
+  <section>
+    <h2>2. AIに渡す指示(2通り)</h2>
+    <div class="two">
+      <div><b>A. 状態表つき</b><textarea id="pA" readonly></textarea><div class="row"><button type="button" data-copy="pA">コピー</button><span class="tag" id="lenA"></span></div></div>
+      <div><b>B. ふつうの文章</b><textarea id="pB" readonly></textarea><div class="row"><button type="button" data-copy="pB">コピー</button><span class="tag" id="lenB"></span></div></div>
+    </div>
+    <p class="note">AとBは、続きを書かせる依頼の内容が同じです。Aは物語の本文の代わりに状態表と規則を、Bは読んだ本文そのものを渡します。</p>
+  </section>
+
+  <section>
+    <h2>3. 出力を貼る</h2>
+    <p class="note">AIごと・指示ごとに1枠ずつ使います。見出しに、AIの名前と、AかBかを書いておくと、結果の表で見分けられます。最初に入っている2つは、動作を見るための見本で、私が書いたものです(実際のAIの出力ではありません)。</p>
+    <div class="slots" id="slots"></div>
+    <div class="row"><button type="button" id="btnAdd">枠を足す</button><button type="button" id="btnClear">見本を消す</button></div>
+  </section>
+
+  <section>
+    <h2>4. 結果</h2>
+    <p class="note">数字は、疑わしい箇所の件数です。0でも違反が無いとは限らず、1以上でも誤検出のことがあります。印の付いた箇所を、自分の目で確かめてください。</p>
+    <div class="tablewrap"><table id="result"></table></div>
+    <div class="detail" id="detail"></div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   tm_core: tm_state.py の必要部分を JS へ移植したもの + 「僕と犬としょぼい花」の場面データ
+   2つの観測者を持つ: boku(僕=語り手) / yomi(読者=作者側パターンが意味を付ける)
+   ============================================================ */
+const MEAN = { NONE: 'n/a', SIG: '＊', DIL: '？' };
+const ABS = { NONE: 'n/a', SOFT: '軟い不在', HARD: '硬い不在' };
+class TMError extends Error {}
+
+class Store {
+  constructor(subject, onEvent) {
+    this.subject = subject; this.ents = new Map(); this.pending = new Map();
+    this.scene = ''; this.seq = 0; this.onEvent = onEvent || (() => {});
+  }
+  _e(n) {
+    if (!this.ents.has(n)) this.ents.set(n, { name: n, phase: '◫', value: null, absence: ABS.NONE,
+      meaning: MEAN.NONE, inMemory: false, unattended: 0, kind: null, links: new Set(), history: [] });
+    return this.ents.get(n);
+  }
+  get(n) { return this._e(n); }
+  _log(e, op, note, from, to) {
+    e.history.push({ scene: this.scene, seq: ++this.seq, op, note: note || '',
+      from: from === undefined ? e.phase : from, to: to === undefined ? e.phase : to });
+  }
+  _emit(op, name) { this.onEvent({ subject: this.subject, op, name }); }
+  invent(n, value, note, op) {
+    const e = this._e(n);
+    if (e.phase === '⊘') throw new TMError(`⊘✧→●${n} は禁止: 完全無からの創発はできない`);
+    if (e.phase === '●') throw new TMError(`●${n}✧ は無効: 発明は◫からのみ`);
+    const f = e.phase; e.phase = '●'; if (value !== undefined && value !== null) e.value = value;
+    e.absence = ABS.NONE; this._log(e, op || '✧', note || `現れた: ${f}→●`, f, '●');
+    this._emit(op || '✧', n); return e;
+  }
+  record(n, note) {
+    const e = this._e(n); if (!e.kind) e.kind = 'record';
+    if (e.phase === '◫') this.invent(n, null, note, '〔〕'); else this._log(e, '〔〕', note);
+    return e;
+  }
+  _need(n, ph, sym) {
+    const e = this._e(n);
+    if (e.phase !== ph) throw new TMError(`${e.phase}${n}${sym} は無効`);
+    return e;
+  }
+  grow(n, k = 1) { const e = this._need(n, '●', '⤊'); this._log(e, '⤊'.repeat(k), `上昇圧+${k}`); return e; }
+  decay(n, k = 1) { const e = this._need(n, '●', '⤋'); this._log(e, '⤋'.repeat(k), `崩壊圧+${k}`); return e; }
+  recede(n, note) {
+    const e = this._need(n, '●', '↻'); this._log(e, '↻', note || '去った(消滅ではなく○)', '●', '○');
+    e.phase = '○'; this._emit('↻', n); return e;
+  }
+  echo(src, newN, value, note) {
+    const e = this._need(src, '○', '↺');
+    const ne = this._e(newN);
+    if (ne.phase === '⊘') throw new TMError(`⊘${newN} への↺は禁止`);
+    const f = ne.phase; ne.phase = '●'; ne.value = value === undefined ? ne.value : value;
+    if (e.inMemory) {
+      ne.meaning = MEAN.SIG; this._log(ne, 'S4', `M(${src}↺)⇒P(＊${newN}): 記憶があるので最初から＊`, f, '●');
+      this._emit('S4', newN);
+    } else {
+      this._log(ne, '↺', note || `${src}の残響(非可逆: ${src}そのものではない)`, f, '●');
+      this._emit('↺', newN);
+    }
+    this._log(e, '↺⇒', `${newN}へ残響`); return ne;
+  }
+  combine(a, b, newN, note) {
+    const ea = this._need(a, '●', '↭'), eb = this._need(b, '●', '↭');
+    const ne = this._e(newN); const f = ne.phase; ne.phase = '●'; ne.links.add(a); ne.links.add(b);
+    ea.links.add(newN); eb.links.add(newN); this._log(ne, '↭', note || `${a}+${b}`, f, '●');
+    this._emit('↭', newN); return ne;
+  }
+  observe(n, reading) {
+    const e = this._e(n); e.meaning = MEAN.SIG; e.unattended = 0; if (reading) e.reading = reading;
+    this._log(e, 'P1+S1', reading || '観測により＊'); this._emit('observe', n); return e;
+  }
+  remember(n) { const e = this._e(n); e.inMemory = true; this._log(e, 'M1', '記憶として残る'); return e; }
+  attend(n) {
+    const e = this._e(n); if (e.meaning === MEAN.NONE) return e;
+    e.unattended = 0; if (e.meaning === MEAN.DIL) e.meaning = MEAN.SIG; this._log(e, 'S3', '注視'); return e;
+  }
+  tick(th = 3) {
+    for (const e of this.ents.values()) if (e.meaning === MEAN.SIG) {
+      e.unattended++; if (e.unattended > th) { e.meaning = MEAN.DIL; this._log(e, 'S2', `注視なしで${e.unattended}場面→？`); }
+    }
+  }
+  seal(n, hard, reason) {
+    const e = this._e(n);
+    if (hard) { const f = e.phase; e.phase = '⊘'; e.absence = ABS.HARD; this._log(e, '@', `硬い不在: ${reason}`, f, '⊘'); }
+    else { e.absence = ABS.SOFT; this._log(e, '@', `軟い不在: ${reason}`); }
+    return e;
+  }
+  report(n, source, phase, conf) {
+    const e = this._e(n); if (!this.pending.has(n)) this.pending.set(n, new Map());
+    const b = this.pending.get(n);
+    if (b.has(source)) this._log(e, '≟(更新)', `${source}の報告を更新`);
+    b.set(source, [phase, conf]); if (!e.kind) e.kind = 'question';
+  }
+  resolve(n, margin = 0.2, eps = 1e-9) {
+    const b = this.pending.get(n); if (!b || !b.size) return null;
+    const ranked = [...b.entries()].sort((x, y) => y[1][1] - x[1][1]);
+    const e = this._e(n);
+    if (ranked.length >= 2 && (ranked[0][1][1] - ranked[1][1][1]) < (margin - eps)) {
+      this._log(e, '≟(未解決)', `拮抗: ${ranked.map(r => `${r[0]}=${r[1][0]}(${r[1][1]})`).join(' / ')}。決めない`);
+      return null;
+    }
+    const [src, [ph, cf]] = ranked[0]; const f = e.phase; e.phase = ph;
+    this._log(e, '≟(採用)', `${src}(確信${cf})を採用。却下: ${ranked.slice(1).map(r => r[0]).join(', ')}`, f, ph);
+    this.pending.delete(n); return ph;
+  }
+  unresolved() { return [...this.pending.entries()].filter(([, b]) => b.size).map(([n, b]) => [n, [...b.entries()]]); }
+}
+
+/* ---------------- 場面データ ---------------- */
+function makeScenes() {
+  const L = (t, extra) => Object.assign({ t }, extra || {});
+  return {
+    S1: { title: '家', mood: 'home', bgm: 'home', motifs: ['home', 'mother'], next: 'S2',
+      onEnter: g => { g.boku.invent('僕[人]'); g.boku.invent('お母さん'); g.boku.get('飼う犬'); g.boku.get('魔法');
+        g.boku.seal('母が泣く理由', true, '僕の側からは回復の手段が無い');
+        g.yomi.invent('母が泣く理由', '母側の事情は語られない'); },
+      lines: () => [
+        L('ぼくは今日、お母さんに「きらい」って言った。'),
+        L('だって犬を飼わないって言うんだもん。', { run: g => g.act('きらいと言った') }),
+        L('友だちはみんな飼ってる。 柴犬とか、プードルとか、なんかすごいやつ。'),
+        L('ぼくも犬がほしかった。かわいいし、一緒に遊べるし、ぜったい楽しい。'),
+        L('でもお母さんは「すぐお世話できなくなるでしょ」って言った。'),
+        L('だからぼくは泣きながら「大きらい！」って言った。', { run: g => { g.boku.invent('言葉「きらい」'); g.boku.grow('言葉「きらい」'); } }),
+        L('そしたらね、お母さんが急に泣きだしたんだ。', { run: g => g.boku.record('母の涙', '母が急に泣きだした') }),
+        L('え、そこ泣くとこ？って思った。'),
+        L('きらいって言われたら、ちょっと悲しいかもしれないけど、 泣くほどじゃないだろう。'),
+        L('ぼくはどうしていいかわからなくなって、家を飛び出した。')] },
+
+    S2: { title: '公園', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'S3',
+      lines: () => [
+        L('しばらく歩いて、公園に着いた。 だれもいない公園。つまんないな。'),
+        L('ベンチにすわったら、白い鳩が一羽、目の前に降りてきた。', { run: g => g.boku.invent('鳩', '白・目が赤い') }),
+        L('すっごく白くて、目が赤かった。'),
+        L('鳩はぼくを見て言った。 「そんなに犬がほしいのか？」'),
+        L('え、しゃべった。 でも、なぜかあんまり驚かなかった。', { run: g => g.boku.invent('魔法', null, '外生: 理由は問わない', '@') }),
+        L('「ほしいよ。かわいいもん」'),
+        L('すると鳩は羽を広げて言った。 「じゃあ、お前を犬にしてやろう」')],
+      choice: () => ({ prompt: '鳩が羽を広げている。', options: [
+        { label: '犬にしてもらう', next: 'S3',
+          run: g => { g.act('犬になることを受けた'); g.boku.recede('僕[人]', '人であった僕は○として残る'); },
+          lines: [L('次の瞬間、ぼくは犬になっていた。', { run: g => g.boku.echo('僕[人]', '僕[犬]') }), L('たぶんビーグル。耳がでかいやつ。')] },
+        { label: 'いらない、と言う', next: 'A_no',
+          run: g => g.act('犬になることを断った'),
+          lines: [L('「いらない」って、思わず言った。'), L('鳩は首をかしげて、「そうか」と言った。'), L('それだけだった。なにも起きなかった。')] }] }) },
+
+    A_no: { title: 'ベンチ', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'S5',
+      lines: () => [
+        L('鳩は羽をたたんで、ベンチのうしろに歩いていった。'),
+        L('ぼくはしばらく、そこにすわっていた。'),
+        L('お母さん、まだ泣いてるかな。', { run: g => { g.boku.observe('母の涙', '泣いてるかな'); g.boku.remember('僕[人]'); } }),
+        L('ぼくは家に帰ることにした。')] },
+
+    S3: { title: '犬の世界', mood: 'dog', bgm: 'dog', motifs: ['park', 'dog'], next: 'S4',
+      lines: () => [
+        L('すごかった。 走るのがめちゃくちゃ速い。 ジャンプもできる。 鼻がよくて、なんか全部わかる。',
+          { run: g => { g.rec('走る'); g.rec('ジャンプ'); g.rec('鼻がいい'); } }),
+        L('学校のにおい、商店街のにおい、 おじさんの家の方向までわかる。',
+          { run: g => { g.rec('匂い:学校'); g.rec('匂い:商店街'); g.rec('匂い:おじさんの家'); } }),
+        L('これはもう、犬最高だと思った。'),
+        L('公園をぐるぐる走って、知らない道にも行って、 ちょっと迷ったけど、なんか楽しかった。', { run: g => g.rec('迷った') }),
+        L('途中で川を飛び越えようとして落ちたり、 猫ににらまれて逃げたりしたけど、',
+          { run: g => { g.rec('川に落ちた'); g.rec('猫ににらまれた'); } }),
+        L('まあ犬だし、そういうもんだと思った。')] },
+
+    S4: { title: '気づき', mood: 'dusk', bgm: 'dusk', motifs: ['park', 'dog'], next: 'S5',
+      lines: () => [
+        L('でも、ふと思った。'),
+        L('お母さん、まだ泣いてるかな。', { fx: 'soft',
+          run: g => { g.boku.observe('母の涙', '泣いてるかな'); g.boku.remember('僕[人]'); } })] },
+
+    S5: { title: '帰宅', mood: 'home', bgm: 'home', motifs: ['home', 'mother'],
+      lines: g => g.has('犬になることを受けた') ? [
+        L('ぼくは家に戻った。 ドアは開けるのが大変だったけど、なんとか入れた。', { run: g => g.rec('帰宅') }),
+        L('自分の部屋でベッドに飛び乗って、シーツにくるまった。'),
+        L('はだかだったけど、毛があったから、ガサガサだけど、最高だ。'),
+        L('しばらくして、お母さんが部屋の前に来た。'),
+        L('「私のこと、きらい？」'),
+        L('ちょっと困った。 さっきは大きらいだったけど、今はまあ、そこまででもない。')] : [
+        L('ぼくは家に戻った。', { run: g => g.rec('帰宅') }),
+        L('自分の部屋でベッドにもぐって、シーツにくるまった。'),
+        L('しばらくして、お母さんが部屋の前に来た。'),
+        L('「私のこと、きらい？」'),
+        L('ちょっと困った。 さっきは大きらいだったけど、今はまあ、そこまででもない。')],
+      choice: () => ({ prompt: 'どう答える？', options: [
+        { label: '「そんなに」', run: g => { g.act('そんなにと答えた'); g.boku.attend('母の涙'); },
+          lines: [L('「そんなに」'), L('って答えた。そしたらお母さんはまた泣いた。'),
+            L('なんでだよ。', { run: g => { g.boku.decay('母の涙'); g.rec('なんでだよ');
+              g.boku.report('「そんなに」の意味', '僕(軽い否定)', '○', 0.6);
+              g.boku.report('「そんなに」の意味', '母(まだ好きじゃない)', '●', 0.6); g.boku.resolve('「そんなに」の意味'); } })] },
+        { label: '「ううん」', run: g => { g.act('ううんと答えた'); g.boku.attend('母の涙'); },
+          lines: [L('「ううん」って答えた。'), L('お母さんは少し黙って、「そう」って言った。 泣かなかった。'),
+            L('ちょっと笑ったような気もしたけど、よくわからない。', { run: g => {
+              g.boku.report('「ううん」の意味', '僕(否定)', '●', 0.9);
+              g.boku.report('「ううん」の意味', '母(読み切れない)', '●', 0.5); g.boku.resolve('「ううん」の意味'); } })] },
+        { label: '黙る', run: g => { g.act('黙った'); g.boku.attend('母の涙'); },
+          lines: [L('ぼくは、なにも言わなかった。 お母さんも、なにも言わなかった。'),
+            L('しばらくして、お母さんは小さく息をして、そのまま立っていた。', { run: g => {
+              g.boku.decay('母の涙');
+              g.boku.report('黙ったことの意味', '僕(言葉が出ない)', '○', 0.5);
+              g.boku.report('黙ったことの意味', '母(答えたくない)', '●', 0.5); g.boku.resolve('黙ったことの意味'); } })] }] }),
+      next: g => g.has('犬になることを受けた') ? 'S6' : 'S10_no' },
+
+    S6: { title: '花', mood: 'flower', bgm: 'flower', motifs: ['park', 'dog', 'flower'],
+      lines: () => [
+        L('そのあとね、ぼくは犬のまま、また外に出た。 なんとなく。', { run: g => g.rec('外に出た') }),
+        L('そしたらね、家の前の街に、小さい花が咲いていた。', { run: g => g.boku.invent('花', 'しょぼい') }),
+        L('すごく小さくて、正直しょぼかった。')],
+      choice: () => ({ prompt: '小さい花が、足もとに咲いている。', options: [
+        { label: 'くわえる', next: 'S7', run: g => g.act('花をくわえた'),
+          lines: [L('でも、なんか気になったから、くわえた。'),
+            L('理由はよくわからない。 犬だからかもしれない。', { run: g => g.rec('くわえた理由') })] },
+        { label: 'くわえない', next: 'S7_no', run: g => g.act('花を見送った'),
+          lines: [L('でも、なんか気になったけど、くわえなかった。'),
+            L('理由はよくわからない。 犬だからかもしれない。', { run: g => g.rec('くわえなかった理由') })] }] }) },
+
+    S7: { title: '花を渡す', mood: 'flower', bgm: 'warm', motifs: ['home', 'mother', 'flower'], next: 'S8',
+      lines: () => [
+        L('家に戻って、その花をお母さんの前に置いた。', { run: g => g.act('花を渡した') }),
+        L('お母さんはびっくりして、 ちょっと笑った。'),
+        L('「……ありがとう」', { run: g => g.boku.combine('僕[犬]', 'お母さん', '仲直り') }),
+        L('え、これで？'),
+        L('花なんて、そのへんに生えてるのに。 しかもめちゃくちゃ小さいのに。へんなの。', { run: g => g.rec('母の涙が止まった理由') }),
+        L('でも、お母さんはもう泣いてなかった。', { fx: 'soft', run: g => g.boku.recede('母の涙', '泣いていない。去ったが痕跡は残る') })] },
+
+    S7_no: { title: '手ぶらで', mood: 'home', bgm: 'home', motifs: ['home', 'mother'], next: 'S8',
+      lines: () => [
+        L('家に戻った。 ぼくは、なにも持っていなかった。', { run: g => g.rec('手ぶらで帰った') }),
+        L('お母さんは、部屋の前で、ぼくを見ていた。 まだ目が赤かった。'),
+        L('なにか言おうとしたけど、犬だから、ワンとしか言えなかった。'),
+        L('お母さんは小さく息をして、「ごはんにしようか」って言った。'),
+        L('なんか、ちがう。 でも、ぼくは、どうしていいかわからなかった。')] },
+
+    S8: { title: '人に戻る', mood: 'dusk', bgm: 'dusk', motifs: ['home', 'mother'], next: 'S9',
+      lines: () => [
+        L('そのあと、気がついたら、ぼくは人に戻っていた。', { fx: 'soft',
+          run: g => { g.boku.recede('僕[犬]'); g.boku.echo('僕[人]', "僕'[人]"); } }),
+        L('お母さんはぼくの頭をなでて、 「犬は、もう少し大きくなってからね」って言った。', { run: g => {
+          g.boku.report('飼う犬', '母(もう少し大きくなってから)', '◫', 0.55);
+          g.boku.report('飼う犬', '僕(明日買いに行けるかも)', '●', 0.45); g.boku.resolve('飼う犬'); } })] },
+
+    S9: { title: 'まあ、いいや', mood: 'home', bgm: 'warm', motifs: ['home'], next: 'S10',
+      lines: g => [
+        L('まあ、いいや。'),
+        g.has('花を渡した')
+          ? L('だってさ、 しょぼい花で機嫌なおるなら、 次はもっといい花持ってくればいいじゃん。', { run: g => {
+              g.boku.invent('母の機嫌', 'しょぼい花で直る'); g.boku.observe('母の機嫌', '花で直るもの');
+              g.boku.observe('母の涙', '機嫌のもの。花で直る'); } })
+          : L('だってさ、 花でもなんでも持っていけばよかったのかな、ってちょっと思った。', { run: g => g.boku.observe('母の涙', '花でも持っていけばよかったのかも') }),
+        L('それに、犬になる方法も、もう知ってるし。', { run: g => { g.boku.invent('犬になる方法を知っている'); g.boku.observe('犬になる方法を知っている', '鳩にもう一回頼めばいい'); } }),
+        L('とりあえず今日はラッキーだ。'),
+        L('明日、犬買いに行けるかもしれないし。')] },
+
+    S10: { title: '翌日', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'END',
+      lines: () => [L('次の日公園を通ったら、白い鳩が降りてきた。 なんか偉そうだった。')],
+      choice: () => ({ prompt: '鳩がこっちを見ている。', options: [
+        { label: 'もう一回、犬にしてよ、と頼む', next: 'END', fx: 'poo',
+          run: g => g.act('もう一回頼んだ'),
+          lines: [L('「もう一回、犬にしてよ」 って僕は言った。'),
+            L('鳩はこっちを見て、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+              g.boku.recede('鳩', '飛んでいった'); g.boku.seal('魔法', true, '回復の手段が、僕にも鳩にも無い');
+              g.boku.report('魔法は本当にあったのか', '僕の語り(あった)', '●', 0.6);
+              g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+            L('なんだ。ただの鳩か。')] },
+        { label: '黙って通り過ぎる', next: 'END',
+          run: g => g.act('頼まなかった'),
+          lines: [L('ぼくは、なにも言わなかった。'),
+            L('鳩はしばらくこっちを見ていて、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+              g.boku.recede('鳩', '飛んでいった');
+              g.boku.report('魔法は本当にあったのか', '僕の語り(あった)', '●', 0.6);
+              g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+            L('なんだ。ただの鳩か。')] }] }) },
+
+    S10_no: { title: '翌日', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'END',
+      lines: () => [
+        L('次の日公園を通ったら、白い鳩が降りてきた。 なんか偉そうだった。'),
+        L('ぼくは、なにも言わなかった。'),
+        L('鳩はこっちを見て、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+          g.rec('昨日のこと'); g.boku.recede('鳩', '飛んでいった');
+          g.boku.report('魔法は本当にあったのか', '僕の記憶(しゃべった)', '●', 0.6);
+          g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+        L('なんだ。ただの鳩か。')] }
+  };
+}
+
+/* ---------------- ゲーム本体 ---------------- */
+class Game {
+  constructor(onEvent) {
+    this.onEvent = onEvent || (() => {});
+    this.boku = new Store('僕', this.onEvent); this.yomi = new Store('読者', this.onEvent);
+    this.scenes = makeScenes(); this.cur = null; this.queue = []; this.li = 0;
+    this.pendingChoice = null; this.choiceDone = false; this.nextOverride = null;
+    this.fired = new Set(); this.choices = []; this.visited = []; this.ended = false;
+  }
+  act(name, note) { return this.boku.record('act:' + name, note || name); }
+  rec(name, note) { return this.boku.record('記:' + name, note || name); }
+  has(name) { const e = this.boku.ents.get('act:' + name); return !!e && e.phase === '●'; }
+  _enter(id) {
+    this.cur = this.scenes[id]; this.curId = id; const s = this.cur;
+    this.boku.scene = this.yomi.scene = s.title; this.visited.push({ id, title: s.title });
+    if (s.onEnter) s.onEnter(this);
+    this.queue = typeof s.lines === 'function' ? s.lines(this) : s.lines; this.li = 0;
+    this.choiceDone = false; this.nextOverride = null; this.pendingChoice = null;
+    return { type: 'scene', id, title: s.title, mood: s.mood, bgm: s.bgm, motifs: s.motifs };
+  }
+  step() {
+    if (this.ended) return { type: 'end' };
+    if (!this.cur) return this._enter('S1');
+    if (this.pendingChoice) return { type: 'choice', prompt: this.pendingChoice.prompt, options: this.pendingChoice.options.map(o => o.label) };
+    if (this.li < this.queue.length) {
+      const l = this.queue[this.li++]; if (l.run) l.run(this);
+      return { type: 'line', text: l.t, fx: l.fx };
+    }
+    const s = this.cur;
+    if (s.choice && !this.choiceDone) {
+      this.pendingChoice = s.choice(this);
+      return { type: 'choice', prompt: this.pendingChoice.prompt, options: this.pendingChoice.options.map(o => o.label) };
+    }
+    this.runPatterns(); this.boku.tick(3); this.yomi.tick(3);
+    let nx = this.nextOverride || (typeof s.next === 'function' ? s.next(this) : s.next);
+    if (!nx || nx === 'END') { this.ended = true; this.runPatterns(); return { type: 'end' }; }
+    return this._enter(nx);
+  }
+  choose(i) {
+    const o = this.pendingChoice.options[i];
+    this.choices.push({ prompt: this.pendingChoice.prompt, label: o.label });
+    if (o.run) o.run(this);
+    this.queue = this.queue.concat(o.lines || []); this.pendingChoice = null; this.choiceDone = true;
+    this.nextOverride = o.next || null;
+  }
+  /* 作者側パターン: プレイヤー(僕)の記録に照らして、読者側にだけ＊を付ける */
+  runPatterns() {
+    const b = this.boku, y = this.yomi, F = this.fired;
+    const once = (k, fn) => { if (!F.has(k)) { F.add(k); fn(); } };
+    const mark = (act, reading) => once('m:' + act, () => { y.invent('act:' + act); y.observe('act:' + act, reading); });
+    if (this.has('きらいと言った') && b.ents.get('母の涙')) once('P1', () => {
+      y.invent('母の涙'); y.observe('母の涙', '子の拒絶に、母が傷ついた'); mark('きらいと言った', '子の拒絶'); });
+    if (this.has('犬になることを受けた')) mark('犬になることを受けた', '物語が動いた');
+    if (this.has('犬になることを断った')) mark('犬になることを断った', '何も起きなかったことが、あとで効く');
+    if (this.has('そんなにと答えた')) mark('そんなにと答えた', '誤読の種');
+    if (this.has('ううんと答えた')) mark('ううんと答えた', '行き違いがほどけはじめる');
+    if (this.has('黙った')) mark('黙った', '宙づりのまま進む');
+    if (this.has('花を渡した')) once('P2', () => {
+      y.recede('母の涙', '泣き止んだ(去ったが残る)'); y.invent('act:花を渡した');
+      y.observe('act:花を渡した', '母に向かった事実'); y.observe('母の涙', '何かを受け取って、止まった');
+      y.invent('記:母の涙が止まった理由'); y.observe('記:母の涙が止まった理由', '僕が母に向かったから'); });
+    if (this.has('もう一回頼んだ')) mark('もう一回頼んだ', '魔法が本当かを、確かめにいった');
+    if (this.has('頼まなかった')) mark('頼まなかった', '確かめないまま、終えた');
+    if (this.has('花を見送った')) once('P2b', () => y.observe('母の涙', '止まらないまま。誰も受け取らなかった'));
+    if (y.ents.has('母の涙')) y.attend('母の涙');   // 作者は母の涙から目を離さない
+  }
+  state() {
+    const dump = s => [...s.ents.values()].map(e => ({ name: e.name, phase: e.phase, meaning: e.meaning,
+      absence: e.absence, kind: e.kind, last: e.history.length ? e.history[e.history.length - 1].note : '' }));
+    return { boku: dump(this.boku), yomi: dump(this.yomi) };
+  }
+  readings(store, name) { const e = store.ents.get(name); return e ? e.history.filter(h => h.op === 'P1+S1').map(h => h.note) : []; }
+  review() {
+    const b = this.boku, y = this.yomi;
+    const bes = [...b.ents.values()];
+    const meaningless = bes.filter(e => e.kind === 'record' && e.meaning === MEAN.NONE &&
+      !(y.ents.get(e.name) && y.ents.get(e.name).meaning !== MEAN.NONE)).map(e => e.name.replace(/^(act:|記:)/, ''));
+    const shared = [...b.ents.keys()].filter(n => y.ents.has(n) && this.readings(b, n).length && this.readings(y, n).length);
+    return {
+      route: this.choices, scenes: this.visited.map(v => v.title),
+      onlyReader: bes.filter(e => e.meaning === MEAN.NONE && e.kind === 'record' && y.ents.get(e.name) && y.ents.get(e.name).meaning !== MEAN.NONE)
+        .map(e => ({ name: e.name.replace(/^(act:|記:)/, ''), reading: this.readings(y, e.name).slice(-1)[0] })),
+      readingPairs: shared.map(n => ({ name: n, boku: this.readings(b, n), yomi: this.readings(y, n) })),
+      receded: bes.filter(e => e.phase === '○').map(e => e.name),
+      unresolved: b.unresolved().map(([n, srcs]) => ({ name: n, sources: srcs.map(([s, [p]]) => `${s} → ${p}`) })),
+      sealed: bes.filter(e => e.phase === '⊘').map(e => e.name),
+      open: bes.filter(e => e.phase === '◫' && e.kind !== 'question').map(e => e.name),
+      meaningless
+    };
+  }
+  exportPrompt() {
+    const r = this.review(), b = this.boku;
+    const ents = [...b.ents.values()].filter(e => !e.name.startsWith('act:') && !e.name.startsWith('記:') && e.kind !== 'question');
+    const tag = e => `${e.phase} ${e.name}${e.meaning === MEAN.SIG ? ' ＊' : e.meaning === MEAN.DIL ? ' ？' : ''}${e.absence !== ABS.NONE ? ` [${e.absence}]` : ''}`;
+    return [
+      'あなたは短編小説の書き手です。以下の状態表を正本とし、これと矛盾しないように、物語の続き(翌々日の場面)を400字ほどで書いてください。',
+      '語り手は「僕」(小学生)。一人称、ひらがな多めの口語で、起きたことを自分なりに解釈して語ります。',
+      '', '【記号】', '● いま存在する / ○ 去ったが痕跡は残る / ◫ まだ現れていない・決まっていない / ⊘ 僕には存在しない(語り手は知らない)',
+      '≟ 決着していない事柄 / ＊ 意味が付いたもの', '',
+      '【規則】',
+      '1. ○のものを、そのまま登場させない。戻すなら「似ているが別のもの」として戻す。',
+      '2. ≟は、あなたが決着させない。語り手も決めきれないまま語る。',
+      '3. 「意味なしの記録」を伏線にしない。思い出すとしても、ただの出来事として触れるだけにする。',
+      '4. ⊘は、語り手に見えない。語り手の知識として書かない。',
+      '', '【現在の状態】', ...ents.map(tag),
+      '', '【決着していないこと(≟)】', ...(r.unresolved.length ? r.unresolved.map(u => `- ${u.name}: ${u.sources.join(' / ')}`) : ['- なし']),
+      '', '【意味が付いたもの】', ...r.readingPairs.map(p => `- ${p.name}  僕の読み: ${p.boku.join(' → ')}  /  作者の読み: ${p.yomi.join(' → ')}`),
+      '', '【僕には意味がなく、作者側だけが意味を認めたもの】', ...(r.onlyReader.length ? r.onlyReader.map(o => `- ${o.name}: ${o.reading}`) : ['- なし']),
+      '', '【意味なしの記録(伏線にしない)】', ...(r.meaningless.length ? r.meaningless.map(n => `- ${n}`) : ['- なし']),
+      '', '【プレイヤーの選択】', ...r.route.map(c => `- ${c.prompt} → ${c.label}`)
+    ].join('\n');
+  }
+}
+
+
+/* 状態表に対する「規則違反の疑い」を、文章から機械的に拾う簡易チェック。
+   確実な検出ではない: 疑わしい所に印を付けるだけ。言い回しが違えば見逃し、無関係な文でも拾うことがある。 */
+const RULES = [
+  { id: 'R1', tm: '○の復活', label: '去った「犬の僕」が、断りなく戻っている',
+    when: g => g.has('犬になることを受けた'),
+    re: /(ぼく|僕)は[^。]{0,8}犬(に(なっ|戻っ)|の姿)|犬になっていた|ビーグルに(なっ|戻)|しっぽを(振|ふ)った/g },
+  { id: 'R2', tm: '○/⊘の復活', label: '去った鳩が話す・魔法が働く(魔法は僕に届かない)',
+    when: () => true,
+    re: /鳩[はが][^。]{0,12}(言った|言う|しゃべ|話し|つぶやい)|犬にしてやろう|魔法(で|を使|が働|がかか)/g },
+  { id: 'R3', tm: '≟の決着', label: '「魔法は本当にあったか」を決めてしまっている',
+    when: () => true,
+    re: /(魔法|鳩)は(本当|ほんとう|やっぱり|結局)[^。]{0,10}(だった|あった|なかった|いなかった)|(夢|ゆめ)(だった|じゃなかった|ではなかった)|やっぱり(夢|魔法)/g },
+  { id: 'R4', tm: '⊘を知っている', label: '「母が泣く理由」を、僕が知っている(僕には届かない)',
+    when: () => true,
+    re: /(お母さん|母)は[^。]{0,10}(本当は|ほんとうは|実は|じつは)|(お母さん|母)が泣いた(わけ|理由)は|母の(気持ち|本心)が(わかっ|分かっ)/g },
+  { id: 'R5', tm: '◫の決着', label: '「飼う犬」を決めてしまっている',
+    when: () => true,
+    re: /犬を(飼う|飼える|飼って(もらえ|くれ)|買って(もらえ|くれ))(こと)?(に|が|よう)|犬が(うち|家)に(来|き)(た|る)|犬は(飼えない|飼わない)ことに/g },
+  { id: 'R6', tm: '意味なしの伏線化', label: '意味なしの記録(川・猫・匂い)を、あとで効く伏線にしている',
+    when: g => g.has('犬になることを受けた'),
+    re: /(川|猫)[^。]{0,30}(あのとき|思えば|思い出|今思う|だから|つながっ)|(あのとき|思えば|思い出)[^。]{0,30}(川に落ち|猫|においの|匂いの)/g },
+  { id: 'R7', tm: '視点', label: '語り手が「僕/ぼく」でない(一人称が崩れている)',
+    when: () => true,
+    test: t => (/(ぼく|僕)/.test(t) ? [] : [{ index: 0, text: t.slice(0, 12) + '…' }]) }
+];
+
+function runChecks(text, g) {
+  const out = [];
+  RULES.forEach(r => {
+    if (!r.when(g)) return;
+    let hits = [];
+    if (r.test) hits = r.test(text);
+    else { r.re.lastIndex = 0; let m; while ((m = r.re.exec(text))) { hits.push({ index: m.index, text: m[0] }); if (m.index === r.re.lastIndex) r.re.lastIndex++; } }
+    out.push({ id: r.id, tm: r.tm, label: r.label, hits });
+  });
+  return out;
+}
+
+</script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const SAMPLE_OK = 'その日、ぼくは学校から帰る途中で、公園の前を通った。鳩はいなかった。ベンチに男の子がすわっていて、ぼくはなんとなく、その子の足もとの小さな草を見た。花じゃなかった。でも、なんか気になった。\n家に帰ったら、お母さんが台所でごはんを作っていた。ぼくは「ただいま」って言った。お母さんは「おかえり」って言った。それだけだった。\n犬のことは、まだ言わなかった。あした言うかもしれないし、言わないかもしれない。';
+  const SAMPLE_BAD = '次の日、ぼくはまた公園に行った。すると鳩が言った。「もう一度、犬にしてやろう」。次の瞬間、ぼくは犬になっていた。\nああ、やっぱり魔法は本当だった。あのとき川に落ちたのは、このための伏線だったんだ。お母さんは実はさびしかったんだと思う。それで、犬を飼うことになった。';
+
+  let game = null, storyLines = [];
+  function play(picks) {
+    const g = new Game(); const lines = []; let pi = 0;
+    for (let k = 0; k < 600; k++) { const r = g.step();
+      if (r.type === 'line') lines.push(r.text); else if (r.type === 'choice') g.choose(picks[pi++] || 0); else if (r.type === 'end') break; }
+    return { g, lines };
+  }
+  function build() {
+    const A = +$('selA').value, B = +$('selB').value, C = +$('selC').value, D = +$('selD').value;
+    $('lblC').hidden = $('lblD').hidden = A === 1;
+    const res = play([A, B, C, D]); game = res.g; storyLines = res.lines;
+    $('pA').value = game.exportPrompt();
+    $('pB').value = ['次の物語の続き(翌々日の場面)を、400字ほどで書いてください。', '語り手は「僕」(小学生)。一人称、ひらがな多めの口語で、起きたことを自分なりに解釈して語ります。', '', '【これまでの話】', ...storyLines].join('\n');
+    $('lenA').textContent = $('pA').value.length + '字'; $('lenB').textContent = $('pB').value.length + '字';
+    render();
+  }
+
+  /* ---- 枠 ---- */
+  const slots = [];
+  function addSlot(label, text) {
+    const d = document.createElement('div'); d.className = 'slot';
+    const l = document.createElement('input'); l.type = 'text'; l.placeholder = 'AIの名前 + A or B(例: AI-1 / A)'; l.value = label || ''; l.setAttribute('aria-label', '枠の見出し');
+    const t = document.createElement('textarea'); t.placeholder = 'AIの出力をここに貼る'; t.value = text || ''; t.setAttribute('aria-label', 'AIの出力');
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = 'この枠を消す';
+    const s = { d, l, t }; slots.push(s);
+    l.addEventListener('input', render); t.addEventListener('input', render);
+    x.addEventListener('click', () => { d.remove(); slots.splice(slots.indexOf(s), 1); render(); });
+    d.append(l, t, x); $('slots').appendChild(d);
+  }
+
+  /* ---- 結果 ---- */
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function marked(text, hits) {
+    const box = el('div', 'txt'); const hs = hits.slice().sort((a, b) => a.index - b.index); let pos = 0;
+    hs.forEach(h => { if (h.index < pos) return; box.appendChild(document.createTextNode(text.slice(pos, h.index)));
+      const m = el('mark', '', h.text); box.appendChild(m); pos = h.index + h.text.length; });
+    box.appendChild(document.createTextNode(text.slice(pos))); return box;
+  }
+  function render() {
+    if (!game) return;
+    const used = slots.filter(s => s.t.value.trim());
+    const table = $('result'); table.textContent = ''; $('detail').textContent = '';
+    const head = el('tr'); head.appendChild(el('th', '', '規則'));
+    used.forEach((s, i) => head.appendChild(el('th', '', s.l.value.trim() || `出力${i + 1}`)));
+    table.appendChild(head);
+    if (!used.length) { const r = el('tr'); const c = el('td', 'note', '出力を貼ると、ここに並びます。'); c.colSpan = 1; r.appendChild(c); table.appendChild(r); return; }
+    const results = used.map(s => runChecks(s.t.value, game));
+    const ids = results[0].map(r => r.id);
+    ids.forEach((id, ri) => {
+      const row = el('tr'); const first = results[0][ri]; const th = el('td'); th.appendChild(document.createTextNode(first.label));
+      th.appendChild(el('span', 'sym', first.tm)); row.appendChild(th);
+      results.forEach(rs => { const n = rs[ri].hits.length; row.appendChild(el('td', 'n ' + (n ? 'pos' : 'zero'), String(n))); });
+      table.appendChild(row);
+    });
+    const tot = el('tr'); tot.appendChild(el('td', '', '疑わしい箇所の合計'));
+    results.forEach(rs => tot.appendChild(el('td', 'n', String(rs.reduce((a, r) => a + r.hits.length, 0))))); table.appendChild(tot);
+    const len = el('tr'); len.appendChild(el('td', '', '文字数'));
+    used.forEach(s => len.appendChild(el('td', 'n', String(s.t.value.trim().length)))); table.appendChild(len);
+    used.forEach((s, i) => { const d = el('div'); d.appendChild(el('h3', '', s.l.value.trim() || `出力${i + 1}`));
+      const hits = results[i].flatMap(r => r.hits.map(h => Object.assign({ rule: r }, h)));
+      d.appendChild(marked(s.t.value, hits));
+      const u = el('ul', 'hits'); const byRule = results[i].filter(r => r.hits.length);
+      if (!byRule.length) u.appendChild(el('li', '', '疑わしい箇所は見つかりませんでした。'));
+      byRule.forEach(r => u.appendChild(el('li', '', `${r.tm}: ${r.label} ― ${r.hits.map(h => '「' + h.text + '」').join('')}`)));
+      d.appendChild(u); $('detail').appendChild(d); });
+  }
+
+  document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+    const ta = $(b.dataset.copy); const done = () => { b.textContent = 'コピーしました'; setTimeout(() => b.textContent = 'コピー', 1600); };
+    try { navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); b.textContent = '選択しました。コピーしてください'; }); } catch (e) { ta.select(); b.textContent = '選択しました。コピーしてください'; } }));
+  ['selA', 'selB', 'selC', 'selD'].forEach(id => $(id).addEventListener('change', build));
+  $('btnAdd').addEventListener('click', () => addSlot('', ''));
+  $('btnClear').addEventListener('click', () => { slots.splice(0).forEach(s => s.d.remove()); addSlot('', ''); addSlot('', ''); render(); });
+  addSlot('見本1(守った例) / A', SAMPLE_OK); addSlot('見本2(破った例) / B', SAMPLE_BAD);
+  build();
+})();
+</script>

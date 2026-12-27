@@ -1,0 +1,62 @@
+{
+ "format": "tm_state/1",
+ "subject": "player1",
+ "entities": [
+  {
+   "name": "battle_001",
+   "phase": "○",
+   "value": {
+    "level": 4,
+    "seed": 20261211
+   },
+   "decay_pressure": 0,
+   "growth_pressure": 0,
+   "absence": "n/a",
+   "links": [],
+   "meaning": "n/a",
+   "in_memory": false,
+   "ticks_unattended": 0,
+   "reading": null,
+   "reinforcement": 0,
+   "reinforcement_cap": null,
+   "risk_p": null,
+   "history": [
+    {
+     "t": 1797003723.007025,
+     "op": "✧",
+     "note": "発明: ◫→●",
+     "from": "◫",
+     "to": "●"
+    },
+    {
+     "t": 1797003723.0070639,
+     "op": "summary",
+     "note": "{\"winner\": \"player\", \"turns\": 5, \"player_moves\": {\"ひっかく\": 1, \"ほのお\": 3, \"かいふく\": 1}}",
+     "from": null,
+     "to": null
+    },
+    {
+     "t": 1797003723.0070643,
+     "op": "↻",
+     "note": "バトル終了(○として記録が残る)",
+     "from": "●",
+     "to": "○"
+    },
+    {
+     "t": 1797003723.0101295,
+     "op": "fold",
+     "note": "9件の「turn」を畳んだ(不可逆の圧縮): 各ターンの詳細。集計はsummaryに保持",
+     "from": "○",
+     "to": "○"
+    }
+   ]
+  }
+ ],
+ "chapters": [
+  [
+   1797003723.0070226,
+   "バトル"
+  ]
+ ],
+ "pending": {}
+}

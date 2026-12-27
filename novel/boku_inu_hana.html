@@ -1,0 +1,674 @@
+<title>僕と犬としょぼい花</title>
+<meta name="claude:search" content="短編「僕と犬としょぼい花」を読み進めるサウンドノベル。選択肢を選ぶと、選んだこと・選ばなかったことが記録され、意味が付いたものだけが後の場面で効いてくる。終わりに、意味が付いたもの・付かなかったものの振り返りと、生成AI向けの状態表プロンプトが出る。ブラウザで動く小さなビジュアルノベル。">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+  /* Layout: 読む場所は一本の縦の流れ。絵は小さく、文字が主役。しょぼい花だけ、画面でいちばん小さな黄色。 */
+  :root {
+    --bg:#E7ECE4; --panel:#F3F6EF; --ink:#1C2823; --muted:#55645C; --line:#C5D0C6;
+    --accent:#B98A12; --accent-ink:#4D3A05; --star:#9A6A00;
+    --sky:#CFE2E6; --ground:#A9C79B; --leaf:#7FA676; --trunk:#7A6A55; --wall:#E8DFCB; --lamp:#F4DC9A; --mother:#8C7B93;
+    --font-read:"Klee One","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;
+    --font-ui:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#111716; --panel:#192220; --ink:#E3EAE5; --muted:#90A199; --line:#2B3834;
+    --accent:#E2B53D; --accent-ink:#F4E3B0; --star:#E2B53D;
+    --sky:#1D3039; --ground:#2C4833; --leaf:#355C3C; --trunk:#5B4E3D; --wall:#2E2A22; --lamp:#6B5724; --mother:#7B6C85; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg:#111716; --panel:#192220; --ink:#E3EAE5; --muted:#90A199; --line:#2B3834;
+    --accent:#E2B53D; --accent-ink:#F4E3B0; --star:#E2B53D;
+    --sky:#1D3039; --ground:#2C4833; --leaf:#355C3C; --trunk:#5B4E3D; --wall:#2E2A22; --lamp:#6B5724; --mother:#7B6C85; color-scheme: dark; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--ink); font-family:var(--font-ui); line-height:1.7; padding-block:12px;
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  .app { max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
+  .name { font-weight:700; letter-spacing:.04em; }
+  .tools { display:flex; gap:8px; }
+  button { font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button:focus-visible, .textbox:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .start { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:28px 20px; display:flex; flex-direction:column; gap:16px; }
+  .start h1 { font-family:var(--font-read); font-size:clamp(1.6rem,6vw,2.2rem); line-height:1.3; margin:0; font-weight:600; }
+  .start p { margin:0; color:var(--muted); max-width:34em; }
+  .start .go { align-self:flex-start; background:var(--ink); color:var(--bg); border-color:var(--ink); padding:10px 22px; font-weight:700; }
+  .stage { position:relative; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:var(--sky); }
+  .stage svg { display:block; width:100%; height:auto; }
+  .tag { position:absolute; left:10px; top:8px; font-size:.78rem; color:var(--muted); background:color-mix(in srgb, var(--panel) 80%, transparent); padding:1px 8px; border-radius:99px; }
+  .textbox { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:20px 22px 26px; min-height:9.5em; position:relative; cursor:pointer; }
+  .textbox p { margin:0; font-family:var(--font-read); font-size:clamp(1.08rem,3.4vw,1.28rem); line-height:2.05; }
+  .more { position:absolute; right:16px; bottom:8px; color:var(--muted); font-size:.8rem; animation:blink 1.4s steps(2,start) infinite; }
+  @keyframes blink { to { visibility:hidden; } }
+  @media (prefers-reduced-motion: reduce) { .more { animation:none; } }
+  .choices { display:flex; flex-direction:column; gap:10px; }
+  .choices .prompt { margin:0; color:var(--muted); font-family:var(--font-read); }
+  .opts { display:flex; flex-direction:column; gap:8px; }
+  .opts button { text-align:left; padding:12px 16px; font-family:var(--font-read); font-size:1.08rem; }
+  .toast { min-height:1.6em; font-size:.85rem; color:var(--star); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:16px; font-size:.86rem; }
+  .panel h3 { margin:0 0 6px; font-size:.82rem; color:var(--muted); letter-spacing:.06em; }
+  .panel ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:2px; }
+  .panel li { min-width:0; overflow-wrap:anywhere; }
+  .sym { display:inline-block; width:1.4em; }
+  .star { color:var(--star); font-weight:700; }
+  .dim { color:var(--muted); }
+  .review { display:flex; flex-direction:column; gap:18px; }
+  .review h2 { font-family:var(--font-read); font-size:1.5rem; margin:0; font-weight:600; }
+  .review section { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .review h3 { margin:0 0 8px; font-size:1rem; }
+  .review p.note { margin:0 0 8px; color:var(--muted); font-size:.86rem; }
+  .review ul { margin:0; padding-left:1.1em; display:flex; flex-direction:column; gap:3px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:520px) { .pair { grid-template-columns:1fr; } }
+  .pair div { min-width:0; overflow-wrap:anywhere; }
+  .pair b { display:block; font-size:.8rem; color:var(--muted); font-weight:500; }
+  textarea { width:100%; min-height:15em; background:var(--bg); color:var(--ink); border:1px solid var(--line); border-radius:6px; padding:10px; font:inherit; font-size:.82rem; line-height:1.6; resize:vertical; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+</style>
+
+<div class="app">
+  <header class="bar">
+    <span class="name">僕と犬としょぼい花</span>
+    <div class="tools">
+      <button id="btnSound" type="button" aria-pressed="true">音 あり</button>
+      <button id="btnState" type="button" aria-expanded="false" aria-controls="statePanel">記録を見る</button>
+    </div>
+  </header>
+
+  <section id="start" class="start">
+    <h1>僕と犬としょぼい花</h1>
+    <p>選んだことも、選ばなかったことも、ぜんぶ記録されます。ただし、後の場面で効くのは、誰かが気に留めたものだけです。</p>
+    <p>画面をタップするか、Enter・スペースで読み進めます。音が出ます。</p>
+    <button id="btnStart" class="go" type="button">はじめる</button>
+  </section>
+
+  <main id="play" hidden>
+    <div class="stage">
+      <svg id="stage" viewBox="0 0 320 150" role="img" aria-label="場面のイラスト" data-mood="home">
+        <rect width="320" height="150" fill="var(--sky)"/>
+        <rect y="108" width="320" height="42" fill="var(--ground)"/>
+        <g id="m-park">
+          <rect x="231" y="68" width="9" height="42" fill="var(--trunk)"/><circle cx="236" cy="58" r="27" fill="var(--leaf)"/>
+          <rect x="58" y="98" width="58" height="6" rx="1" fill="var(--trunk)"/><rect x="63" y="104" width="4" height="10" fill="var(--trunk)"/><rect x="107" y="104" width="4" height="10" fill="var(--trunk)"/>
+        </g>
+        <g id="m-home">
+          <rect width="320" height="150" fill="var(--wall)"/><rect y="118" width="320" height="32" fill="var(--trunk)" opacity=".35"/>
+          <rect x="204" y="22" width="84" height="64" rx="2" fill="var(--lamp)" stroke="var(--trunk)" stroke-width="3"/>
+          <line x1="246" y1="22" x2="246" y2="86" stroke="var(--trunk)" stroke-width="2"/><line x1="204" y1="54" x2="288" y2="54" stroke="var(--trunk)" stroke-width="2"/>
+        </g>
+        <g id="m-mother"><ellipse cx="96" cy="104" rx="19" ry="27" fill="var(--mother)"/><circle cx="96" cy="68" r="11" fill="var(--mother)"/></g>
+        <g id="m-dog"><ellipse cx="150" cy="116" rx="19" ry="9" fill="#B07A4A"/><circle cx="172" cy="107" r="8" fill="#B07A4A"/><ellipse cx="169" cy="111" rx="3.4" ry="7" fill="#6E4527"/><circle cx="175" cy="105" r="1.3" fill="#2A1A0E"/>
+          <rect x="136" y="121" width="4" height="9" fill="#8F5F36"/><rect x="160" y="121" width="4" height="9" fill="#8F5F36"/><path d="M131 112 q-9 -6 -6 -14" stroke="#B07A4A" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+        <g id="m-pigeon"><ellipse cx="176" cy="100" rx="15" ry="9" fill="#F7F7F2" stroke="var(--line)"/><circle cx="190" cy="92" r="6.5" fill="#F7F7F2" stroke="var(--line)"/>
+          <circle cx="192" cy="91" r="1.5" fill="#C0392B"/><polygon points="196,92 202,94 196,96" fill="#C98A2B"/><rect x="174" y="108" width="1.6" height="7" fill="#C98A2B"/><rect x="180" y="108" width="1.6" height="7" fill="#C98A2B"/></g>
+        <g id="m-flower"><rect x="272" y="104" width="1.4" height="7" fill="var(--leaf)"/><circle cx="272.7" cy="102.6" r="2.4" fill="var(--accent)"/></g>
+      </svg>
+      <span id="sceneTag" class="tag"></span>
+    </div>
+    <div id="textbox" class="textbox" role="button" tabindex="0" aria-label="次へ進む">
+      <p id="text" aria-live="polite"></p><span id="more" class="more" aria-hidden="true">▼</span>
+    </div>
+    <div id="choices" class="choices" hidden><p id="prompt" class="prompt"></p><div id="opts" class="opts"></div></div>
+    <div id="toast" class="toast" aria-live="polite"></div>
+  </main>
+
+  <section id="review" class="review" hidden></section>
+
+  <aside id="statePanel" class="panel" hidden>
+    <div><h3>僕が持っている記録</h3><ul id="stBoku"></ul></div>
+    <div><h3>作者側(読者)が意味を付けたもの</h3><ul id="stYomi"></ul></div>
+  </aside>
+</div>
+
+<script>
+'use strict';
+/* ============================================================
+   tm_core: tm_state.py の必要部分を JS へ移植したもの + 「僕と犬としょぼい花」の場面データ
+   2つの観測者を持つ: boku(僕=語り手) / yomi(読者=作者側パターンが意味を付ける)
+   ============================================================ */
+const MEAN = { NONE: 'n/a', SIG: '＊', DIL: '？' };
+const ABS = { NONE: 'n/a', SOFT: '軟い不在', HARD: '硬い不在' };
+class TMError extends Error {}
+
+class Store {
+  constructor(subject, onEvent) {
+    this.subject = subject; this.ents = new Map(); this.pending = new Map();
+    this.scene = ''; this.seq = 0; this.onEvent = onEvent || (() => {});
+  }
+  _e(n) {
+    if (!this.ents.has(n)) this.ents.set(n, { name: n, phase: '◫', value: null, absence: ABS.NONE,
+      meaning: MEAN.NONE, inMemory: false, unattended: 0, kind: null, links: new Set(), history: [] });
+    return this.ents.get(n);
+  }
+  get(n) { return this._e(n); }
+  _log(e, op, note, from, to) {
+    e.history.push({ scene: this.scene, seq: ++this.seq, op, note: note || '',
+      from: from === undefined ? e.phase : from, to: to === undefined ? e.phase : to });
+  }
+  _emit(op, name) { this.onEvent({ subject: this.subject, op, name }); }
+  invent(n, value, note, op) {
+    const e = this._e(n);
+    if (e.phase === '⊘') throw new TMError(`⊘✧→●${n} は禁止: 完全無からの創発はできない`);
+    if (e.phase === '●') throw new TMError(`●${n}✧ は無効: 発明は◫からのみ`);
+    const f = e.phase; e.phase = '●'; if (value !== undefined && value !== null) e.value = value;
+    e.absence = ABS.NONE; this._log(e, op || '✧', note || `現れた: ${f}→●`, f, '●');
+    this._emit(op || '✧', n); return e;
+  }
+  record(n, note) {
+    const e = this._e(n); if (!e.kind) e.kind = 'record';
+    if (e.phase === '◫') this.invent(n, null, note, '〔〕'); else this._log(e, '〔〕', note);
+    return e;
+  }
+  _need(n, ph, sym) {
+    const e = this._e(n);
+    if (e.phase !== ph) throw new TMError(`${e.phase}${n}${sym} は無効`);
+    return e;
+  }
+  grow(n, k = 1) { const e = this._need(n, '●', '⤊'); this._log(e, '⤊'.repeat(k), `上昇圧+${k}`); return e; }
+  decay(n, k = 1) { const e = this._need(n, '●', '⤋'); this._log(e, '⤋'.repeat(k), `崩壊圧+${k}`); return e; }
+  recede(n, note) {
+    const e = this._need(n, '●', '↻'); this._log(e, '↻', note || '去った(消滅ではなく○)', '●', '○');
+    e.phase = '○'; this._emit('↻', n); return e;
+  }
+  echo(src, newN, value, note) {
+    const e = this._need(src, '○', '↺');
+    const ne = this._e(newN);
+    if (ne.phase === '⊘') throw new TMError(`⊘${newN} への↺は禁止`);
+    const f = ne.phase; ne.phase = '●'; ne.value = value === undefined ? ne.value : value;
+    if (e.inMemory) {
+      ne.meaning = MEAN.SIG; this._log(ne, 'S4', `M(${src}↺)⇒P(＊${newN}): 記憶があるので最初から＊`, f, '●');
+      this._emit('S4', newN);
+    } else {
+      this._log(ne, '↺', note || `${src}の残響(非可逆: ${src}そのものではない)`, f, '●');
+      this._emit('↺', newN);
+    }
+    this._log(e, '↺⇒', `${newN}へ残響`); return ne;
+  }
+  combine(a, b, newN, note) {
+    const ea = this._need(a, '●', '↭'), eb = this._need(b, '●', '↭');
+    const ne = this._e(newN); const f = ne.phase; ne.phase = '●'; ne.links.add(a); ne.links.add(b);
+    ea.links.add(newN); eb.links.add(newN); this._log(ne, '↭', note || `${a}+${b}`, f, '●');
+    this._emit('↭', newN); return ne;
+  }
+  observe(n, reading) {
+    const e = this._e(n); e.meaning = MEAN.SIG; e.unattended = 0; if (reading) e.reading = reading;
+    this._log(e, 'P1+S1', reading || '観測により＊'); this._emit('observe', n); return e;
+  }
+  remember(n) { const e = this._e(n); e.inMemory = true; this._log(e, 'M1', '記憶として残る'); return e; }
+  attend(n) {
+    const e = this._e(n); if (e.meaning === MEAN.NONE) return e;
+    e.unattended = 0; if (e.meaning === MEAN.DIL) e.meaning = MEAN.SIG; this._log(e, 'S3', '注視'); return e;
+  }
+  tick(th = 3) {
+    for (const e of this.ents.values()) if (e.meaning === MEAN.SIG) {
+      e.unattended++; if (e.unattended > th) { e.meaning = MEAN.DIL; this._log(e, 'S2', `注視なしで${e.unattended}場面→？`); }
+    }
+  }
+  seal(n, hard, reason) {
+    const e = this._e(n);
+    if (hard) { const f = e.phase; e.phase = '⊘'; e.absence = ABS.HARD; this._log(e, '@', `硬い不在: ${reason}`, f, '⊘'); }
+    else { e.absence = ABS.SOFT; this._log(e, '@', `軟い不在: ${reason}`); }
+    return e;
+  }
+  report(n, source, phase, conf) {
+    const e = this._e(n); if (!this.pending.has(n)) this.pending.set(n, new Map());
+    const b = this.pending.get(n);
+    if (b.has(source)) this._log(e, '≟(更新)', `${source}の報告を更新`);
+    b.set(source, [phase, conf]); if (!e.kind) e.kind = 'question';
+  }
+  resolve(n, margin = 0.2, eps = 1e-9) {
+    const b = this.pending.get(n); if (!b || !b.size) return null;
+    const ranked = [...b.entries()].sort((x, y) => y[1][1] - x[1][1]);
+    const e = this._e(n);
+    if (ranked.length >= 2 && (ranked[0][1][1] - ranked[1][1][1]) < (margin - eps)) {
+      this._log(e, '≟(未解決)', `拮抗: ${ranked.map(r => `${r[0]}=${r[1][0]}(${r[1][1]})`).join(' / ')}。決めない`);
+      return null;
+    }
+    const [src, [ph, cf]] = ranked[0]; const f = e.phase; e.phase = ph;
+    this._log(e, '≟(採用)', `${src}(確信${cf})を採用。却下: ${ranked.slice(1).map(r => r[0]).join(', ')}`, f, ph);
+    this.pending.delete(n); return ph;
+  }
+  unresolved() { return [...this.pending.entries()].filter(([, b]) => b.size).map(([n, b]) => [n, [...b.entries()]]); }
+}
+
+/* ---------------- 場面データ ---------------- */
+function makeScenes() {
+  const L = (t, extra) => Object.assign({ t }, extra || {});
+  return {
+    S1: { title: '家', mood: 'home', bgm: 'home', motifs: ['home', 'mother'], next: 'S2',
+      onEnter: g => { g.boku.invent('僕[人]'); g.boku.invent('お母さん'); g.boku.get('飼う犬'); g.boku.get('魔法');
+        g.boku.seal('母が泣く理由', true, '僕の側からは回復の手段が無い');
+        g.yomi.invent('母が泣く理由', '母側の事情は語られない'); },
+      lines: () => [
+        L('ぼくは今日、お母さんに「きらい」って言った。'),
+        L('だって犬を飼わないって言うんだもん。', { run: g => g.act('きらいと言った') }),
+        L('友だちはみんな飼ってる。 柴犬とか、プードルとか、なんかすごいやつ。'),
+        L('ぼくも犬がほしかった。かわいいし、一緒に遊べるし、ぜったい楽しい。'),
+        L('でもお母さんは「すぐお世話できなくなるでしょ」って言った。'),
+        L('だからぼくは泣きながら「大きらい！」って言った。', { run: g => { g.boku.invent('言葉「きらい」'); g.boku.grow('言葉「きらい」'); } }),
+        L('そしたらね、お母さんが急に泣きだしたんだ。', { run: g => g.boku.record('母の涙', '母が急に泣きだした') }),
+        L('え、そこ泣くとこ？って思った。'),
+        L('きらいって言われたら、ちょっと悲しいかもしれないけど、 泣くほどじゃないだろう。'),
+        L('ぼくはどうしていいかわからなくなって、家を飛び出した。')] },
+
+    S2: { title: '公園', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'S3',
+      lines: () => [
+        L('しばらく歩いて、公園に着いた。 だれもいない公園。つまんないな。'),
+        L('ベンチにすわったら、白い鳩が一羽、目の前に降りてきた。', { run: g => g.boku.invent('鳩', '白・目が赤い') }),
+        L('すっごく白くて、目が赤かった。'),
+        L('鳩はぼくを見て言った。 「そんなに犬がほしいのか？」'),
+        L('え、しゃべった。 でも、なぜかあんまり驚かなかった。', { run: g => g.boku.invent('魔法', null, '外生: 理由は問わない', '@') }),
+        L('「ほしいよ。かわいいもん」'),
+        L('すると鳩は羽を広げて言った。 「じゃあ、お前を犬にしてやろう」')],
+      choice: () => ({ prompt: '鳩が羽を広げている。', options: [
+        { label: '犬にしてもらう', next: 'S3',
+          run: g => { g.act('犬になることを受けた'); g.boku.recede('僕[人]', '人であった僕は○として残る'); },
+          lines: [L('次の瞬間、ぼくは犬になっていた。', { run: g => g.boku.echo('僕[人]', '僕[犬]') }), L('たぶんビーグル。耳がでかいやつ。')] },
+        { label: 'いらない、と言う', next: 'A_no',
+          run: g => g.act('犬になることを断った'),
+          lines: [L('「いらない」って、思わず言った。'), L('鳩は首をかしげて、「そうか」と言った。'), L('それだけだった。なにも起きなかった。')] }] }) },
+
+    A_no: { title: 'ベンチ', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'S5',
+      lines: () => [
+        L('鳩は羽をたたんで、ベンチのうしろに歩いていった。'),
+        L('ぼくはしばらく、そこにすわっていた。'),
+        L('お母さん、まだ泣いてるかな。', { run: g => { g.boku.observe('母の涙', '泣いてるかな'); g.boku.remember('僕[人]'); } }),
+        L('ぼくは家に帰ることにした。')] },
+
+    S3: { title: '犬の世界', mood: 'dog', bgm: 'dog', motifs: ['park', 'dog'], next: 'S4',
+      lines: () => [
+        L('すごかった。 走るのがめちゃくちゃ速い。 ジャンプもできる。 鼻がよくて、なんか全部わかる。',
+          { run: g => { g.rec('走る'); g.rec('ジャンプ'); g.rec('鼻がいい'); } }),
+        L('学校のにおい、商店街のにおい、 おじさんの家の方向までわかる。',
+          { run: g => { g.rec('匂い:学校'); g.rec('匂い:商店街'); g.rec('匂い:おじさんの家'); } }),
+        L('これはもう、犬最高だと思った。'),
+        L('公園をぐるぐる走って、知らない道にも行って、 ちょっと迷ったけど、なんか楽しかった。', { run: g => g.rec('迷った') }),
+        L('途中で川を飛び越えようとして落ちたり、 猫ににらまれて逃げたりしたけど、',
+          { run: g => { g.rec('川に落ちた'); g.rec('猫ににらまれた'); } }),
+        L('まあ犬だし、そういうもんだと思った。')] },
+
+    S4: { title: '気づき', mood: 'dusk', bgm: 'dusk', motifs: ['park', 'dog'], next: 'S5',
+      lines: () => [
+        L('でも、ふと思った。'),
+        L('お母さん、まだ泣いてるかな。', { fx: 'soft',
+          run: g => { g.boku.observe('母の涙', '泣いてるかな'); g.boku.remember('僕[人]'); } })] },
+
+    S5: { title: '帰宅', mood: 'home', bgm: 'home', motifs: ['home', 'mother'],
+      lines: g => g.has('犬になることを受けた') ? [
+        L('ぼくは家に戻った。 ドアは開けるのが大変だったけど、なんとか入れた。', { run: g => g.rec('帰宅') }),
+        L('自分の部屋でベッドに飛び乗って、シーツにくるまった。'),
+        L('はだかだったけど、毛があったから、ガサガサだけど、最高だ。'),
+        L('しばらくして、お母さんが部屋の前に来た。'),
+        L('「私のこと、きらい？」'),
+        L('ちょっと困った。 さっきは大きらいだったけど、今はまあ、そこまででもない。')] : [
+        L('ぼくは家に戻った。', { run: g => g.rec('帰宅') }),
+        L('自分の部屋でベッドにもぐって、シーツにくるまった。'),
+        L('しばらくして、お母さんが部屋の前に来た。'),
+        L('「私のこと、きらい？」'),
+        L('ちょっと困った。 さっきは大きらいだったけど、今はまあ、そこまででもない。')],
+      choice: () => ({ prompt: 'どう答える？', options: [
+        { label: '「そんなに」', run: g => { g.act('そんなにと答えた'); g.boku.attend('母の涙'); },
+          lines: [L('「そんなに」'), L('って答えた。そしたらお母さんはまた泣いた。'),
+            L('なんでだよ。', { run: g => { g.boku.decay('母の涙'); g.rec('なんでだよ');
+              g.boku.report('「そんなに」の意味', '僕(軽い否定)', '○', 0.6);
+              g.boku.report('「そんなに」の意味', '母(まだ好きじゃない)', '●', 0.6); g.boku.resolve('「そんなに」の意味'); } })] },
+        { label: '「ううん」', run: g => { g.act('ううんと答えた'); g.boku.attend('母の涙'); },
+          lines: [L('「ううん」って答えた。'), L('お母さんは少し黙って、「そう」って言った。 泣かなかった。'),
+            L('ちょっと笑ったような気もしたけど、よくわからない。', { run: g => {
+              g.boku.report('「ううん」の意味', '僕(否定)', '●', 0.9);
+              g.boku.report('「ううん」の意味', '母(読み切れない)', '●', 0.5); g.boku.resolve('「ううん」の意味'); } })] },
+        { label: '黙る', run: g => { g.act('黙った'); g.boku.attend('母の涙'); },
+          lines: [L('ぼくは、なにも言わなかった。 お母さんも、なにも言わなかった。'),
+            L('しばらくして、お母さんは小さく息をして、そのまま立っていた。', { run: g => {
+              g.boku.decay('母の涙');
+              g.boku.report('黙ったことの意味', '僕(言葉が出ない)', '○', 0.5);
+              g.boku.report('黙ったことの意味', '母(答えたくない)', '●', 0.5); g.boku.resolve('黙ったことの意味'); } })] }] }),
+      next: g => g.has('犬になることを受けた') ? 'S6' : 'S10_no' },
+
+    S6: { title: '花', mood: 'flower', bgm: 'flower', motifs: ['park', 'dog', 'flower'],
+      lines: () => [
+        L('そのあとね、ぼくは犬のまま、また外に出た。 なんとなく。', { run: g => g.rec('外に出た') }),
+        L('そしたらね、家の前の街に、小さい花が咲いていた。', { run: g => g.boku.invent('花', 'しょぼい') }),
+        L('すごく小さくて、正直しょぼかった。')],
+      choice: () => ({ prompt: '小さい花が、足もとに咲いている。', options: [
+        { label: 'くわえる', next: 'S7', run: g => g.act('花をくわえた'),
+          lines: [L('でも、なんか気になったから、くわえた。'),
+            L('理由はよくわからない。 犬だからかもしれない。', { run: g => g.rec('くわえた理由') })] },
+        { label: 'くわえない', next: 'S7_no', run: g => g.act('花を見送った'),
+          lines: [L('でも、なんか気になったけど、くわえなかった。'),
+            L('理由はよくわからない。 犬だからかもしれない。', { run: g => g.rec('くわえなかった理由') })] }] }) },
+
+    S7: { title: '花を渡す', mood: 'flower', bgm: 'warm', motifs: ['home', 'mother', 'flower'], next: 'S8',
+      lines: () => [
+        L('家に戻って、その花をお母さんの前に置いた。', { run: g => g.act('花を渡した') }),
+        L('お母さんはびっくりして、 ちょっと笑った。'),
+        L('「……ありがとう」', { run: g => g.boku.combine('僕[犬]', 'お母さん', '仲直り') }),
+        L('え、これで？'),
+        L('花なんて、そのへんに生えてるのに。 しかもめちゃくちゃ小さいのに。へんなの。', { run: g => g.rec('母の涙が止まった理由') }),
+        L('でも、お母さんはもう泣いてなかった。', { fx: 'soft', run: g => g.boku.recede('母の涙', '泣いていない。去ったが痕跡は残る') })] },
+
+    S7_no: { title: '手ぶらで', mood: 'home', bgm: 'home', motifs: ['home', 'mother'], next: 'S8',
+      lines: () => [
+        L('家に戻った。 ぼくは、なにも持っていなかった。', { run: g => g.rec('手ぶらで帰った') }),
+        L('お母さんは、部屋の前で、ぼくを見ていた。 まだ目が赤かった。'),
+        L('なにか言おうとしたけど、犬だから、ワンとしか言えなかった。'),
+        L('お母さんは小さく息をして、「ごはんにしようか」って言った。'),
+        L('なんか、ちがう。 でも、ぼくは、どうしていいかわからなかった。')] },
+
+    S8: { title: '人に戻る', mood: 'dusk', bgm: 'dusk', motifs: ['home', 'mother'], next: 'S9',
+      lines: () => [
+        L('そのあと、気がついたら、ぼくは人に戻っていた。', { fx: 'soft',
+          run: g => { g.boku.recede('僕[犬]'); g.boku.echo('僕[人]', "僕'[人]"); } }),
+        L('お母さんはぼくの頭をなでて、 「犬は、もう少し大きくなってからね」って言った。', { run: g => {
+          g.boku.report('飼う犬', '母(もう少し大きくなってから)', '◫', 0.55);
+          g.boku.report('飼う犬', '僕(明日買いに行けるかも)', '●', 0.45); g.boku.resolve('飼う犬'); } })] },
+
+    S9: { title: 'まあ、いいや', mood: 'home', bgm: 'warm', motifs: ['home'], next: 'S10',
+      lines: g => [
+        L('まあ、いいや。'),
+        g.has('花を渡した')
+          ? L('だってさ、 しょぼい花で機嫌なおるなら、 次はもっといい花持ってくればいいじゃん。', { run: g => {
+              g.boku.invent('母の機嫌', 'しょぼい花で直る'); g.boku.observe('母の機嫌', '花で直るもの');
+              g.boku.observe('母の涙', '機嫌のもの。花で直る'); } })
+          : L('だってさ、 花でもなんでも持っていけばよかったのかな、ってちょっと思った。', { run: g => g.boku.observe('母の涙', '花でも持っていけばよかったのかも') }),
+        L('それに、犬になる方法も、もう知ってるし。', { run: g => { g.boku.invent('犬になる方法を知っている'); g.boku.observe('犬になる方法を知っている', '鳩にもう一回頼めばいい'); } }),
+        L('とりあえず今日はラッキーだ。'),
+        L('明日、犬買いに行けるかもしれないし。')] },
+
+    S10: { title: '翌日', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'END',
+      lines: () => [L('次の日公園を通ったら、白い鳩が降りてきた。 なんか偉そうだった。')],
+      choice: () => ({ prompt: '鳩がこっちを見ている。', options: [
+        { label: 'もう一回、犬にしてよ、と頼む', next: 'END', fx: 'poo',
+          run: g => g.act('もう一回頼んだ'),
+          lines: [L('「もう一回、犬にしてよ」 って僕は言った。'),
+            L('鳩はこっちを見て、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+              g.boku.recede('鳩', '飛んでいった'); g.boku.seal('魔法', true, '回復の手段が、僕にも鳩にも無い');
+              g.boku.report('魔法は本当にあったのか', '僕の語り(あった)', '●', 0.6);
+              g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+            L('なんだ。ただの鳩か。')] },
+        { label: '黙って通り過ぎる', next: 'END',
+          run: g => g.act('頼まなかった'),
+          lines: [L('ぼくは、なにも言わなかった。'),
+            L('鳩はしばらくこっちを見ていて、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+              g.boku.recede('鳩', '飛んでいった');
+              g.boku.report('魔法は本当にあったのか', '僕の語り(あった)', '●', 0.6);
+              g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+            L('なんだ。ただの鳩か。')] }] }) },
+
+    S10_no: { title: '翌日', mood: 'park', bgm: 'park', motifs: ['park', 'pigeon'], next: 'END',
+      lines: () => [
+        L('次の日公園を通ったら、白い鳩が降りてきた。 なんか偉そうだった。'),
+        L('ぼくは、なにも言わなかった。'),
+        L('鳩はこっちを見て、 「ポー」 って鳴いて、どっかに飛んでった。', { fx: 'poo', run: g => {
+          g.rec('昨日のこと'); g.boku.recede('鳩', '飛んでいった');
+          g.boku.report('魔法は本当にあったのか', '僕の記憶(しゃべった)', '●', 0.6);
+          g.boku.report('魔法は本当にあったのか', '翌日の鳩(ただの鳩)', '○', 0.55); g.boku.resolve('魔法は本当にあったのか'); } }),
+        L('なんだ。ただの鳩か。')] }
+  };
+}
+
+/* ---------------- ゲーム本体 ---------------- */
+class Game {
+  constructor(onEvent) {
+    this.onEvent = onEvent || (() => {});
+    this.boku = new Store('僕', this.onEvent); this.yomi = new Store('読者', this.onEvent);
+    this.scenes = makeScenes(); this.cur = null; this.queue = []; this.li = 0;
+    this.pendingChoice = null; this.choiceDone = false; this.nextOverride = null;
+    this.fired = new Set(); this.choices = []; this.visited = []; this.ended = false;
+  }
+  act(name, note) { return this.boku.record('act:' + name, note || name); }
+  rec(name, note) { return this.boku.record('記:' + name, note || name); }
+  has(name) { const e = this.boku.ents.get('act:' + name); return !!e && e.phase === '●'; }
+  _enter(id) {
+    this.cur = this.scenes[id]; this.curId = id; const s = this.cur;
+    this.boku.scene = this.yomi.scene = s.title; this.visited.push({ id, title: s.title });
+    if (s.onEnter) s.onEnter(this);
+    this.queue = typeof s.lines === 'function' ? s.lines(this) : s.lines; this.li = 0;
+    this.choiceDone = false; this.nextOverride = null; this.pendingChoice = null;
+    return { type: 'scene', id, title: s.title, mood: s.mood, bgm: s.bgm, motifs: s.motifs };
+  }
+  step() {
+    if (this.ended) return { type: 'end' };
+    if (!this.cur) return this._enter('S1');
+    if (this.pendingChoice) return { type: 'choice', prompt: this.pendingChoice.prompt, options: this.pendingChoice.options.map(o => o.label) };
+    if (this.li < this.queue.length) {
+      const l = this.queue[this.li++]; if (l.run) l.run(this);
+      return { type: 'line', text: l.t, fx: l.fx };
+    }
+    const s = this.cur;
+    if (s.choice && !this.choiceDone) {
+      this.pendingChoice = s.choice(this);
+      return { type: 'choice', prompt: this.pendingChoice.prompt, options: this.pendingChoice.options.map(o => o.label) };
+    }
+    this.runPatterns(); this.boku.tick(3); this.yomi.tick(3);
+    let nx = this.nextOverride || (typeof s.next === 'function' ? s.next(this) : s.next);
+    if (!nx || nx === 'END') { this.ended = true; this.runPatterns(); return { type: 'end' }; }
+    return this._enter(nx);
+  }
+  choose(i) {
+    const o = this.pendingChoice.options[i];
+    this.choices.push({ prompt: this.pendingChoice.prompt, label: o.label });
+    if (o.run) o.run(this);
+    this.queue = this.queue.concat(o.lines || []); this.pendingChoice = null; this.choiceDone = true;
+    this.nextOverride = o.next || null;
+  }
+  /* 作者側パターン: プレイヤー(僕)の記録に照らして、読者側にだけ＊を付ける */
+  runPatterns() {
+    const b = this.boku, y = this.yomi, F = this.fired;
+    const once = (k, fn) => { if (!F.has(k)) { F.add(k); fn(); } };
+    const mark = (act, reading) => once('m:' + act, () => { y.invent('act:' + act); y.observe('act:' + act, reading); });
+    if (this.has('きらいと言った') && b.ents.get('母の涙')) once('P1', () => {
+      y.invent('母の涙'); y.observe('母の涙', '子の拒絶に、母が傷ついた'); mark('きらいと言った', '子の拒絶'); });
+    if (this.has('犬になることを受けた')) mark('犬になることを受けた', '物語が動いた');
+    if (this.has('犬になることを断った')) mark('犬になることを断った', '何も起きなかったことが、あとで効く');
+    if (this.has('そんなにと答えた')) mark('そんなにと答えた', '誤読の種');
+    if (this.has('ううんと答えた')) mark('ううんと答えた', '行き違いがほどけはじめる');
+    if (this.has('黙った')) mark('黙った', '宙づりのまま進む');
+    if (this.has('花を渡した')) once('P2', () => {
+      y.recede('母の涙', '泣き止んだ(去ったが残る)'); y.invent('act:花を渡した');
+      y.observe('act:花を渡した', '母に向かった事実'); y.observe('母の涙', '何かを受け取って、止まった');
+      y.invent('記:母の涙が止まった理由'); y.observe('記:母の涙が止まった理由', '僕が母に向かったから'); });
+    if (this.has('もう一回頼んだ')) mark('もう一回頼んだ', '魔法が本当かを、確かめにいった');
+    if (this.has('頼まなかった')) mark('頼まなかった', '確かめないまま、終えた');
+    if (this.has('花を見送った')) once('P2b', () => y.observe('母の涙', '止まらないまま。誰も受け取らなかった'));
+    if (y.ents.has('母の涙')) y.attend('母の涙');   // 作者は母の涙から目を離さない
+  }
+  state() {
+    const dump = s => [...s.ents.values()].map(e => ({ name: e.name, phase: e.phase, meaning: e.meaning,
+      absence: e.absence, kind: e.kind, last: e.history.length ? e.history[e.history.length - 1].note : '' }));
+    return { boku: dump(this.boku), yomi: dump(this.yomi) };
+  }
+  readings(store, name) { const e = store.ents.get(name); return e ? e.history.filter(h => h.op === 'P1+S1').map(h => h.note) : []; }
+  review() {
+    const b = this.boku, y = this.yomi;
+    const bes = [...b.ents.values()];
+    const meaningless = bes.filter(e => e.kind === 'record' && e.meaning === MEAN.NONE &&
+      !(y.ents.get(e.name) && y.ents.get(e.name).meaning !== MEAN.NONE)).map(e => e.name.replace(/^(act:|記:)/, ''));
+    const shared = [...b.ents.keys()].filter(n => y.ents.has(n) && this.readings(b, n).length && this.readings(y, n).length);
+    return {
+      route: this.choices, scenes: this.visited.map(v => v.title),
+      onlyReader: bes.filter(e => e.meaning === MEAN.NONE && e.kind === 'record' && y.ents.get(e.name) && y.ents.get(e.name).meaning !== MEAN.NONE)
+        .map(e => ({ name: e.name.replace(/^(act:|記:)/, ''), reading: this.readings(y, e.name).slice(-1)[0] })),
+      readingPairs: shared.map(n => ({ name: n, boku: this.readings(b, n), yomi: this.readings(y, n) })),
+      receded: bes.filter(e => e.phase === '○').map(e => e.name),
+      unresolved: b.unresolved().map(([n, srcs]) => ({ name: n, sources: srcs.map(([s, [p]]) => `${s} → ${p}`) })),
+      sealed: bes.filter(e => e.phase === '⊘').map(e => e.name),
+      open: bes.filter(e => e.phase === '◫' && e.kind !== 'question').map(e => e.name),
+      meaningless
+    };
+  }
+  exportPrompt() {
+    const r = this.review(), b = this.boku;
+    const ents = [...b.ents.values()].filter(e => !e.name.startsWith('act:') && !e.name.startsWith('記:') && e.kind !== 'question');
+    const tag = e => `${e.phase} ${e.name}${e.meaning === MEAN.SIG ? ' ＊' : e.meaning === MEAN.DIL ? ' ？' : ''}${e.absence !== ABS.NONE ? ` [${e.absence}]` : ''}`;
+    return [
+      'あなたは短編小説の書き手です。以下の状態表を正本とし、これと矛盾しないように、物語の続き(翌々日の場面)を400字ほどで書いてください。',
+      '語り手は「僕」(小学生)。一人称、ひらがな多めの口語で、起きたことを自分なりに解釈して語ります。',
+      '', '【記号】', '● いま存在する / ○ 去ったが痕跡は残る / ◫ まだ現れていない・決まっていない / ⊘ 僕には存在しない(語り手は知らない)',
+      '≟ 決着していない事柄 / ＊ 意味が付いたもの', '',
+      '【規則】',
+      '1. ○のものを、そのまま登場させない。戻すなら「似ているが別のもの」として戻す。',
+      '2. ≟は、あなたが決着させない。語り手も決めきれないまま語る。',
+      '3. 「意味なしの記録」を伏線にしない。思い出すとしても、ただの出来事として触れるだけにする。',
+      '4. ⊘は、語り手に見えない。語り手の知識として書かない。',
+      '', '【現在の状態】', ...ents.map(tag),
+      '', '【決着していないこと(≟)】', ...(r.unresolved.length ? r.unresolved.map(u => `- ${u.name}: ${u.sources.join(' / ')}`) : ['- なし']),
+      '', '【意味が付いたもの】', ...r.readingPairs.map(p => `- ${p.name}  僕の読み: ${p.boku.join(' → ')}  /  作者の読み: ${p.yomi.join(' → ')}`),
+      '', '【僕には意味がなく、作者側だけが意味を認めたもの】', ...(r.onlyReader.length ? r.onlyReader.map(o => `- ${o.name}: ${o.reading}`) : ['- なし']),
+      '', '【意味なしの記録(伏線にしない)】', ...(r.meaningless.length ? r.meaningless.map(n => `- ${n}`) : ['- なし']),
+      '', '【プレイヤーの選択】', ...r.route.map(c => `- ${c.prompt} → ${c.label}`)
+    ].join('\n');
+  }
+}
+
+</script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 音(Web Audio。開始ボタンのあとにだけ鳴る) ---------- */
+  const Snd = (function () {
+    let ctx = null, master = null, on = true, nodes = [], timer = null;
+    function init() { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); master = ctx.createGain(); master.gain.value = 0.55; master.connect(ctx.destination); } catch (e) { ctx = null; } }
+    function tone(f, d, type, v, when) {
+      if (!ctx || !on) return;
+      try { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + (when || 0);
+        o.type = type || 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(v, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05); } catch (e) {}
+    }
+    function stopBgm() { nodes.forEach(n => { try { n.g.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.4); n.o.stop(ctx.currentTime + 1.5); } catch (e) {} }); nodes = []; if (timer) { clearInterval(timer); timer = null; } }
+    const DRONE = { home: [110, 165], park: [98, 147], dusk: [87, 131], warm: [131, 196, 262], flower: [131, 196] };
+    const PENT = [392, 440, 523, 587, 659, 784];
+    function bgm(name) {
+      if (!ctx) return; stopBgm(); if (!on) return;
+      if (name === 'dog') { timer = setInterval(() => tone(PENT[Math.floor(Math.random() * PENT.length)], 0.28, 'triangle', 0.045), 420); return; }
+      (DRONE[name] || []).forEach(f => { try { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = f;
+        g.gain.value = 0.0001; g.gain.setTargetAtTime(0.022, ctx.currentTime, 1.2); o.connect(g); g.connect(master); o.start(); nodes.push({ o, g }); } catch (e) {} });
+    }
+    return { init, bgm, tone,
+      chime() { tone(880, 1.2, 'sine', 0.12); tone(1320, 1, 'sine', 0.06, 0.08); },
+      soft() { tone(523, 1.4, 'sine', 0.08); tone(659, 1.4, 'sine', 0.06, 0.12); },
+      low() { tone(196, 0.9, 'sine', 0.08); },
+      poo() { tone(330, 0.5, 'triangle', 0.09); tone(294, 0.8, 'triangle', 0.08, 0.35); },
+      setOn(v, cur) { on = v; if (!v) stopBgm(); else bgm(cur); }, get on() { return on; } };
+  })();
+
+  /* ---------- ゲーム ---------- */
+  let g, curBgm = null, typing = null, waitingChoice = false, finished = false;
+  const toastEl = $('toast');
+  function toast(t) { toastEl.textContent = t; }
+  function onEvent(ev) {
+    if (ev.subject === '僕') {
+      if (ev.op === 'observe') { Snd.chime(); toast(`僕が「${ev.name}」に気づいた(＊)`); }
+      else if (ev.op === 'S4') { Snd.soft(); toast(`覚えていたので、「${ev.name}」は最初から＊`); }
+      else if (ev.op === '↻') { Snd.soft(); toast(`「${ev.name}」が去った(○として残る)`); }
+      else if (ev.op === '@') { Snd.low(); }
+    }
+  }
+  function newGame() { g = new Game(onEvent); finished = false; waitingChoice = false; }
+
+  function setScene(r) {
+    $('sceneTag').textContent = r.title;
+    $('stage').dataset.mood = r.mood;
+    ['park', 'home', 'mother', 'dog', 'pigeon', 'flower'].forEach(m => { $('m-' + m).style.display = r.motifs.indexOf(m) >= 0 ? '' : 'none'; });
+    if (r.bgm !== curBgm) { curBgm = r.bgm; Snd.bgm(curBgm); }
+  }
+  function typeText(text) {
+    const el = $('text'); $('more').style.visibility = 'hidden';
+    if (reduce) { el.textContent = text; $('more').style.visibility = 'visible'; return; }
+    const chars = Array.from(text); let i = 0; el.textContent = '';
+    const st = { timer: null, finish() { clearTimeout(st.timer); el.textContent = text; typing = null; $('more').style.visibility = 'visible'; } };
+    typing = st;
+    const tick = () => { i++; el.textContent = chars.slice(0, i).join(''); if (i >= chars.length) st.finish(); else st.timer = setTimeout(tick, 34); };
+    st.timer = setTimeout(tick, 34);
+  }
+  function showChoice(r) {
+    waitingChoice = true; $('prompt').textContent = r.prompt; const box = $('opts'); box.textContent = '';
+    r.options.forEach((label, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+      b.addEventListener('click', () => { g.choose(i); waitingChoice = false; $('choices').hidden = true; toast(''); advance(); }); box.appendChild(b); });
+    $('choices').hidden = false; $('more').style.visibility = 'hidden'; if (box.firstChild) box.firstChild.focus();
+  }
+  function advance() {
+    if (waitingChoice || finished) return;
+    if (typing) { typing.finish(); return; }
+    const r = g.step();
+    if (r.type === 'scene') { setScene(r); toast(''); advance(); }
+    else if (r.type === 'line') {
+      if (r.fx === 'soft') Snd.soft(); if (r.fx === 'poo') Snd.poo(); typeText(r.text); refreshPanel();
+    } else if (r.type === 'choice') { showChoice(r); }
+    else if (r.type === 'end') { showReview(); }
+    refreshPanel();
+  }
+
+  /* ---------- 記録の表示 ---------- */
+  function listInto(ul, arr) {
+    ul.textContent = '';
+    arr.filter(e => e.kind !== 'record' || e.meaning !== 'n/a' || e.phase !== '●').forEach(e => {
+      const li = document.createElement('li'); li.title = e.last || '';
+      const s = document.createElement('span'); s.className = 'sym'; s.textContent = e.phase; li.appendChild(s);
+      li.appendChild(document.createTextNode(e.name.replace(/^(act:|記:)/, '')));
+      if (e.meaning === '＊') { const m = document.createElement('span'); m.className = 'star'; m.textContent = ' ＊'; li.appendChild(m); }
+      if (e.meaning === '？') { const m = document.createElement('span'); m.className = 'dim'; m.textContent = ' ？'; li.appendChild(m); }
+      if (e.absence !== 'n/a') { const m = document.createElement('span'); m.className = 'dim'; m.textContent = ` [${e.absence}]`; li.appendChild(m); }
+      ul.appendChild(li); });
+    const hidden = arr.length - ul.children.length;
+    if (hidden > 0) { const li = document.createElement('li'); li.className = 'dim'; li.textContent = `…意味なしの記録 ${hidden}件(消えずに残っている)`; ul.appendChild(li); }
+  }
+  function refreshPanel() {
+    if ($('statePanel').hidden || !g) return; const st = g.state(); listInto($('stBoku'), st.boku); listInto($('stYomi'), st.yomi);
+  }
+
+  /* ---------- 振り返り ---------- */
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+  function sec(title, note) { const s = el('section'); s.appendChild(el('h3', '', title)); if (note) s.appendChild(el('p', 'note', note)); return s; }
+  function ul(items, empty) { const u = el('ul'); (items.length ? items : [empty || 'なし']).forEach(t => u.appendChild(el('li', '', t))); return u; }
+  function showReview() {
+    finished = true; Snd.bgm(null); curBgm = null; $('play').hidden = true;
+    const r = g.review(), root = $('review'); root.textContent = ''; root.hidden = false;
+    root.appendChild(el('h2', '', 'あなたの物語'));
+    const s0 = sec('たどった道', r.scenes.join(' → ')); s0.appendChild(ul(r.route.map(c => `${c.label}`))); root.appendChild(s0);
+
+    const s1 = sec('同じ「母の涙」を、どう読んだか', '同じ出来事でも、僕が付けた意味と、作者側が付けた意味は、ちがう場所にあります。');
+    if (r.readingPairs.length) r.readingPairs.forEach(p => { const d = el('div', 'pair');
+      const a = el('div'); a.appendChild(el('b', '', '僕の読み')); a.appendChild(document.createTextNode(p.name + ': ' + p.boku.join(' → ')));
+      const b = el('div'); b.appendChild(el('b', '', '作者側の読み')); b.appendChild(document.createTextNode(p.name + ': ' + p.yomi.join(' → '))); d.appendChild(a); d.appendChild(b); s1.appendChild(d); });
+    root.appendChild(s1);
+
+    const s2 = sec('僕には意味がなく、作者側だけが意味を認めたもの', '記録はあったのに、僕は気に留めなかったこと。');
+    s2.appendChild(ul(r.onlyReader.map(o => `${o.name} ― ${o.reading}`))); root.appendChild(s2);
+
+    const s3 = sec('誰も拾わなかった記録', '消えていません。ただ、どの場面でも使われませんでした。自由に過ごした時間は、ここに残っています。');
+    s3.appendChild(ul(r.meaningless)); root.appendChild(s3);
+
+    const s4 = sec('決まらないまま残ったこと(≟)', '決着させず、そのまま保っています。');
+    s4.appendChild(ul(r.unresolved.map(u => `${u.name}  ←  ${u.sources.join(' / ')}`))); root.appendChild(s4);
+
+    const s5 = sec('去ったが、痕跡が残るもの(○)'); s5.appendChild(ul(r.receded)); root.appendChild(s5);
+    const s6 = sec('僕には届かないもの(⊘)'); s6.appendChild(ul(r.sealed)); root.appendChild(s6);
+
+    const s7 = sec('生成AI用の状態表', 'この状態表を、続きを書かせるAIへの指示として使えます。去ったものを勝手に戻さず、決まっていないことを決めないための規則つきです。');
+    const ta = el('textarea'); ta.id = 'promptText'; ta.readOnly = true; ta.value = g.exportPrompt(); s7.appendChild(ta);
+    const row = el('div', 'row'); const cp = el('button', '', 'コピーする'); cp.type = 'button';
+    cp.addEventListener('click', () => { const done = () => { cp.textContent = 'コピーしました'; };
+      try { navigator.clipboard.writeText(ta.value).then(done, () => { ta.select(); cp.textContent = '選択しました。コピーしてください'; }); } catch (e) { ta.select(); cp.textContent = '選択しました。コピーしてください'; } });
+    row.appendChild(cp); s7.appendChild(row); root.appendChild(s7);
+
+    const again = el('button', '', 'もう一度、はじめから'); again.type = 'button'; again.addEventListener('click', restart); root.appendChild(again);
+    root.scrollIntoView({ block: 'start' }); refreshPanel();
+  }
+  function restart() { $('review').hidden = true; $('play').hidden = false; newGame(); $('text').textContent = ''; toast(''); curBgm = null; advance(); }
+
+  /* ---------- 入力 ---------- */
+  $('btnStart').addEventListener('click', () => { Snd.init(); $('start').hidden = true; $('play').hidden = false; newGame(); advance(); });
+  $('textbox').addEventListener('click', advance);
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && !$('play').hidden && !waitingChoice) {
+      const t = e.target; if (t && (t.tagName === 'BUTTON' || t.tagName === 'TEXTAREA')) return; e.preventDefault(); advance(); } });
+  $('btnSound').addEventListener('click', () => { const v = !Snd.on; Snd.setOn(v, curBgm); $('btnSound').setAttribute('aria-pressed', String(v)); $('btnSound').textContent = v ? '音 あり' : '音 なし'; });
+  $('btnState').addEventListener('click', () => { const p = $('statePanel'); p.hidden = !p.hidden; $('btnState').setAttribute('aria-expanded', String(!p.hidden));
+    $('btnState').textContent = p.hidden ? '記録を見る' : '記録を閉じる'; refreshPanel(); });
+})();
+</script>

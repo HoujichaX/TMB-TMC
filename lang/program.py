@@ -1,0 +1,443 @@
+# -*- coding: utf-8 -*-
+"""TMBプログラム(複数の帳簿)を読み、式をまたぐ不正な推論を検出する。
+
+書式
+  契約:                    ↛ だけを置く。「左だけでは右を確定できない」(doc2:366)
+  辞書:                    〘 作用列 〙 =: 名前 だけを置く。Layer2 の流れの辞書(07.txt:52)
+                           辞書はドメインごとに差し替える。普遍コアは変えない(07.txt:§5)
+  (self, R, τ):            帳簿の見出し。既定枠の宣言(設計文書 §2.7.4)
+    式
+中立な記録者はいない(doc3:45)ので、帳簿の外に主張は置けない。
+
+結果は二つに分ける。
+  違反  根拠の無い確定
+  突合  帳簿どうしの食い違い。違反ではない(doc3:274)
+
+検査しないこと: 語彙表に無い語の意味、値の正しさ、判断の良し悪し。
+"""
+import re, sys
+import parse_tmb as T
+
+# 主体の内側にある語。他主体の帳簿からは、報告の中身としてしか書けない(doc2:139)
+NAISOU = {"判断", "目的", "目標", "問題", "影響評価", "採用", "事後検証"}
+# 主体から主体へ外在化される語。_{S→T} で差出人と宛先を持つ
+KISOKU = ["R1要求から実現", "R2未確定から確定", "R3判断から状態変化", "R4契約が禁じる導出",
+          "R5他主体の内側", "R6意味一致の確定", "R7同名から同一", "R8帳簿の外の主張", "R9観測の根拠なし", "R10過去の判断の書き換え", "R11経路の成立が未観測", "R12断面の不整合", "R13往復則", "R14辞書の食い違い", "R15展開が宣言と違う"]
+
+
+# ── 読み込み ─────────────────────────────────────────────
+class Prog(list):
+    """式の並び。aru は見出しのある主体。見出しだけで式の無い帳簿も「在る」と数える。"""
+    def __init__(self): super().__init__(); self.aru = set()
+
+def load(text):
+    prog, cur = Prog(), None
+    for ln, raw in enumerate(text.split("\n"), 1):
+        s = raw.split("#")[0].strip()
+        if not s: continue
+        if s in ("契約:", "辞書:"): cur = {"主体": None, "契約": True, "辞書": s == "辞書:"}; continue
+        m = re.fullmatch(r"\(\s*([^,()]+),\s*([^,()]+),\s*([^,()]+)\)\s*:", s)
+        if m: cur = {"主体": m[1].strip(), "経路": m[2].strip(), "断面": m[3].strip(), "契約": False, "辞書": False}; prog.aru.add(cur["主体"]); continue
+        prog.append({"行": ln, "文": s, "枠": cur, "木": T.parse(s)})
+    return prog
+
+
+# ── 木の道具 ─────────────────────────────────────────────
+SUJI = re.compile(r"-?\d+(\.\d+)?\Z")
+def suji(n):
+    """帳簿に居座った数値。重み [0.6]・単位・断面のラベルは項ではないので数えない(04.txt:79)。"""
+    if isinstance(n, list): return [y for x in n for y in suji(x)]
+    if not isinstance(n, tuple): return []
+    if n[0] == "名前" and SUJI.match(str(n[1])): return [n[1]]
+    if n[0] in ("位相項", "位相項引数") and SUJI.match(str(n[2])): return [n[2]] + suji(n[3] if len(n) > 3 else [])
+    if n[0] in ("重み", "断面"): return suji(n[1])
+    return [y for x in n[1:] for y in suji(x)]
+
+
+def subj(nm):
+    """判断_A → A / 委託_{A→B} → A(差出人) / 〒_{A,B} → None(複数)"""
+    if "_" not in str(nm): return None
+    x = str(nm).split("_", 1)[1].strip("{}")
+    if "→" in x: return x.split("→")[0]
+    return None if "," in x else x
+def base(nm): return str(nm).split("_", 1)[0]
+def yuki(nm):
+    m = re.search(r"_\{([^→{}]+)→([^→{}]+)\}$", str(nm)); return (m[1], m[2]) if m else None
+
+def leaf(n):
+    """場にも引数にも入らず、その場で主張されている項を返す。"""
+    if not isinstance(n, tuple): return []
+    if n[0] in ("位相項", "位相項引数"): return [n]
+    if n[0] == "後継": return [("後継項",) + x[1:] for x in leaf(n[1])]
+    if n[0] in ("作用", "断面", "重み", "断相", "括り", "観測枠", "命題付き"): return leaf(n[1])
+    if n[0] in ("加算", "変調合成"): return leaf(n[1]) + leaf(n[2])
+    if n[0] == "接続": return leaf(n[1]) + leaf(n[3])
+    if n[0] == "並置": return [y for x in n[1] for y in leaf(x)]
+    return []
+
+def fields(n):
+    """その場で開いている場を (括弧, 主体, 中身の木のリスト) で返す。"""
+    if not isinstance(n, tuple): return []
+    if n[0] == "主体添字" and n[1][0] == "場": return [(n[1][1], str(n[2]).strip("{}"), n[1][2])]
+    if n[0] == "場": return [(n[1], None, n[2])]
+    if n[0] in ("作用", "断面", "括り"): return fields(n[1])
+    if n[0] in ("加算", "変調合成"): return fields(n[1]) + fields(n[2])
+    if n[0] == "接続": return fields(n[1]) + fields(n[3])
+    if n[0] == "並置": return [y for x in n[1] for y in fields(x)]
+    return []
+
+def parts(n):
+    """根拠を数えるために、起点を独立した成分に分ける。"""
+    if n[0] in ("加算", "変調合成"): return parts(n[1]) + parts(n[2])
+    if n[0] == "並置": return [y for x in n[1] for y in parts(x)]
+    if n[0] in ("作用", "断面", "括り"): return parts(n[1])
+    return [n]
+
+KAKU = ("●", "○", "⊘")
+def is_kaku(l): return l[1] in KAKU
+def nokaku(n, me, ks):
+    """自分の場 ks の中の確定項。"""
+    return [l for k, s, c in fields(n) if k in ks and s in (None, me) for e in c for l in leaf(e) if is_kaku(l)]
+def is_req(n): return n[0] == "入れ子" and n[1] == "①"
+def is_micro(n):                                  # 中身が ◫ だけの 《 》
+    f = fields(n)
+    return len(f) == 1 and f[0][0] == "《" and all(
+        l[1] == "◫" for e in f[0][2] for l in leaf(e)) and bool([1 for e in f[0][2] for _ in leaf(e)])
+def is_handan(n):
+    l = leaf(n); return bool(l) and all(base(x[2]) == "判断" for x in l)
+
+def match(pat, l):
+    """契約に書いた項 pat が、主張 l に当たるか。引数の無い pat はどの引数にも当たる。"""
+    if not (pat and l) or pat[2] != l[2]: return False
+    return len(pat) < 4 or (len(l) > 3 and [T._src(x) for x in pat[3]] == [T._src(x) for x in l[3]])
+
+def shin(n):
+    """根拠の芯。場・① を外して、何を拠り所にしているかを取り出す。"""
+    if n[0] == "入れ子": return shin(n[2])
+    f = [l for _, _, c in fields(n) for e in c for l in leaf(e)]
+    return f or leaf(n) or [n]
+
+def keiyaku_ihan(src, l, keiyaku):
+    """起点がすべて契約の左辺に当たり、終点が右辺に当たるなら、その契約を返す。
+    左辺のほかに根拠(関係履歴など)があれば契約は禁じていない(doc1:238)。"""
+    for k in keiyaku:
+        R = leaf(k[2]); Ls = [z for x in parts(k[1]) for z in shin(x)]
+        def hit(c): return any(match(L, c) if L[0].startswith("位相項") and c[0].startswith("位相項")
+                               else T._src(L) == T._src(c) for L in Ls)
+        if R and match(R[0], l) and all(hit(c) for x in src for c in shin(x)): return k
+    return None
+
+def stmts(tree):
+    """式を文に分ける。(標識, 文)"""
+    _, mark, b = tree
+    return [(mark, x) for x in (b[1] if b[0] == "並列" else [b])]
+
+
+# ── 検査 ─────────────────────────────────────────────────
+def check(prog, off=()):
+    """off に規則の番号(R1 など)を入れると、その規則を外す(ガード試験用)。"""
+    out = []
+    def ng(r, line, msg):
+        if r not in off: out.append((r, line["行"], line["文"], msg))
+    keiyaku = [b for l in prog if l["枠"] and l["枠"]["契約"] for _, b in stmts(l["木"]) if b[0] == "非導出"]
+    keiyaku += [b for l in prog if not (l["枠"] and l["枠"]["契約"]) for _, b in stmts(l["木"]) if b[0] == "非導出"]
+    # Layer2 の辞書。流れの名前 → 作用列。宣言は辞書にも帳簿にも書ける(07.txt:52)
+    jisho = {}
+    for l in prog:
+        for _, b in stmts(l["木"]):
+            if b[0] != "命名流": continue
+            x = T._src(b[1])
+            if jisho.setdefault(b[2], x) != x:
+                ng("R14", l, f"流れ {b[2]} が、すでに別の作用列で宣言されている。辞書を混ぜない(07.txt:§5)")
+    hanrei = {}                          # (主体, 判断, 選択, 断面) → 最初に書かれた条件
+    keiro = {}                           # 主体ごとに、成立を認めた経路。最初の見出しの経路は宣言で与える
+    mita, tatta, kieta = {}, {}, {}      # 主体ごとに: 観測した項 / 根拠を得て立った項 / ○になった名前
+
+    for line in prog:
+        w = line["枠"]
+        if w is None:
+            ng("R8", line, "帳簿の見出しが無い。誰の観測か決まらない(doc2:552)"); continue
+        if w["契約"]:
+            for _, b in stmts(line["木"]):
+                if w["辞書"]:
+                    if b[0] != "命名流": ng("R8", line, "辞書に 〘 〙 =: 以外の主張がある")
+                    for x in suji(b):
+                        ng("R13", line, f"数値 {x} を流れに書いた。⤊(3.8) のような密輸入はしない(04.txt:181)")
+                elif b[0] != "非導出": ng("R8", line, "契約に ↛ 以外の主張がある")
+            continue
+        me = w["主体"]; M = mita.setdefault(me, []); K = tatta.setdefault(me, []); X = kieta.setdefault(me, set())
+        kr = keiro.setdefault(me, {w["経路"]})
+        if w["経路"] not in kr:
+            if any(z[1] == "●" and z[2] == w["経路"] for z in M + K): kr.add(w["経路"])
+            else: ng("R11", line, f"{me} は経路 {w['経路']} の成立を観測していない。採用や要求だけでは観測に使えない(目的論 §11.4)")
+        for mark, b in stmts(line["木"]):
+            if b[0] == "非導出": continue
+            for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):
+                for k, _, c in fields(d):
+                    if k != "『": continue
+                    L = [l for e in c for l in leaf(e)]
+                    for x in {l[2] for l in L if l[1] == "●"} & {l[2] for l in L if l[1] == "○"}:
+                        ng("R12", line, f"同じ断面の焦点場に ●{x} と ○{x} がある(01.txt:186)")
+            for x in suji(b):
+                ng("R13", line, f"数値 {x} が位相層に居座っている。計算は ￠(Layer1) で降りて行い、持ち帰るのは位相(04.txt:79)")
+            for nm in hirogeru(b):
+                if nm not in jisho:
+                    ng("R15", line, f"宣言のない流れ {nm} を展開した。名前は圧縮された作用列(07.txt:52)")
+            naisou(b, me, lambda m: ng("R5", line, m))
+            icchi(b, lambda m: ng("R6", line, m))
+            if b[0] == "等式":
+                l, r = leaf(b[1]), leaf(b[2])
+                if any(is_micro(x) for x in (b[1], b[2])):
+                    ng("R2", line, "《◫》 は値ではない。0 とも False とも等しくない(01.txt:36)")
+                if l and r and subj(l[0][2]) != subj(r[0][2]) and base(l[0][2]) == base(r[0][2]):
+                    ng("R7", line, "主体が違う同名の対象を等しいとした。未確認は 《◫[x≡y]》 で持つ(doc2:679)")
+                continue
+            for l in handan(b):
+                k = (me, l[2], T._src(l[3][0]), T._src(l[3][-1])); c = [T._src(x) for x in l[3][1:-1]]
+                if hanrei.setdefault(k, c) != c:
+                    ng("R10", line, f"{k[3]} の判断の条件を {','.join(hanrei[k])} から {','.join(c)} に書き換えた。当時の無知を後の知識で消さない(doc1:178)")
+            dans = T.dan(b); owari = []      # この文で ○ になった名前。文を見終えてから効く
+            for i, d in enumerate(dans):
+                src = parts(d["起点"]); end = d["終点"]
+                if mark == "①" and i == 0: src = [("入れ子", "①", x) for x in src]
+                # 終点が場なら確定ではない。① の入れ子・M への記録は別の行為
+                kaku = [l for l in leaf(end) if is_kaku(l)]
+                miru = nokaku(end, me, "『〔")          # 観測・記録として確定させた項
+                moto = {l[2] for x in src for _, _, c in fields(x) for e in c for l in leaf(e)}
+                num = end[0] == "名前" and end[1] in ("0", "0.0", "False", "false", "偽", "無")
+                if all(is_req(x) for x in src) and kaku + miru:
+                    ng("R1", line, f"① の要求だけから {T._src(end)} を確定した。言えるのは 《◫…》 まで(doc2:203)")
+                elif any(is_micro(x) for x in src) and all(is_micro(x) or x[0] == "事象項" for x in src) and (
+                        # 時間が過ぎたこと ▷ は、相手が何をしたかの根拠にならない(doc3:168 途絶)
+                        
+                        num or [l for l in kaku if base(l[2]) != "判断"] or [l for l in miru if l[2] not in moto]):
+                    # 《◫x》→『●x』 は観測そのもの(TMB構文 §6.9)なので、同じ名前なら許す
+                    ng("R2", line, f"未確定だけから {T._src(end)} を確定した。未着は拒否でも不存在でもない(doc1:134)")
+                elif all(is_handan(x) for x in src) and [l for l in kaku + miru if base(l[2]) != "判断"]:
+                    ng("R3", line, f"判断だけから {T._src(end)} が成立した。判断は方向を選ぶだけ(目的論 §7.8)")
+                # ▽ は両項が自分の痕跡に揃わなければ 《◫差》 へ空復帰する(doc2:556)
+                for x in src:
+                    if x[0] == "差分" and isinstance(x[1], list) and kaku + miru:
+                        for a in [l for e in x[1] for l in leaf(e) if is_kaku(l)]:
+                            if not any(z[2] == a[2] for z in M + K):
+                                ng("R9", line, f"▽ の項 {a[1]}{a[2]} が {me} の帳簿に無い。言えるのは 《◫差》 まで(doc2:556)")
+                if not all(is_req(x) for x in src):
+                    for l in kaku + [z for z in miru if z[2] not in moto]:
+                        k = keiyaku_ihan(src, l, keiyaku)
+                        if k: ng("R4", line, f"契約 {T._src(k[1])}↛{T._src(k[2])}。左辺を観測していても、それだけでは右辺を確定できない")
+                # 根拠: 起点に、自分が観測した確定項を含むか
+                kon = any(k == "『" and s in (None, me) and any(is_kaku(l) for e in c for l in leaf(e))
+                          for x in src for k, s, c in fields(x))
+                if kon or any(k == "《" for x in src for k, _, _ in fields(x)) or any(
+                        any(z[2] == l[2] for z in M + K) for x in src for l in leaf(x)) or d["起点"][0] == "差分":
+                    M += nokaku(end, me, "『") if mark != "①" else []
+                for l in kaku:
+                    if kon: K.append(l)
+                    if l[1] == "○" and (d["記号"] == "→" or any(z[1] == "●" and z[2] == l[2] and len(z) < 4 for z in M + K)):
+                        owari.append(l[2])
+                for a in leaf(d["起点"]):
+                    # 引数まで書いて違うなら別の事象(停止の判断と、電源を切る判断)
+                    if a[1] == "○" and any(z[2] == a[2] and z[1] == "●" and z[0] != "後継項" and not (
+                            len(a) > 3 and len(z) > 3 and T._src(a)[1:] != T._src(z)[1:]) for z in kaku):
+                        ng("R7", line, f"○{a[2]} から同じ ●{a[2]} へ戻した。復活は無い。後継 ●{a[2]}′ を立てる(01.txt:160)")
+            # 自分の内側でない確定項を主張するなら、観測か、観測を起点に含む流れが要る
+            if mark != "①":
+                items = [n for d in dans for n in (d["起点"], d["終点"])] if dans else [b]
+                for n in items:
+                    if mark == "③" and not dans: break       # 観測の行そのもの
+                    for l in nokaku(n, me, "『〔"):
+                        if base(l[2]) in NAISOU and subj(l[2]) == me: continue
+                        if not any(match(l, z) for z in M + K):
+                            ng("R9", line, f"{T._src(('位相項',)+l[1:3])} を観測していないのに、観測・記録した項として使った(01.txt:177)")
+                for n in items:
+                    for l in leaf(n):
+                        if not is_kaku(l): continue
+                        uchi = subj(l[2]) == me and (base(l[2]) in NAISOU or l[1] == "○")   # 自分の内側・自分の履歴
+                        if not uchi and not any(z[2] == l[2] for z in M + K):
+                            ng("R9", line, f"{l[1]}{l[2]} の根拠が、{me} の帳簿に無い。観測していないなら 《 》 に置く")
+                        if l[1] == "●" and l[0] != "後継項" and l[2] in X and l[2]:
+                            ng("R7", line, f"○ になった {l[2]} を同名のまま ● とした。後継 ●{l[2]}′ を立てる(01.txt:160)")
+            X.update(owari)
+            # 観測: ③ の行で、自分の焦点場に載った確定項
+            if mark == "③" and not dans:
+                for k, s, c in fields(b):
+                    if k == "『" and s in (None, me):
+                        M += [l for e in c for l in leaf(e) if is_kaku(l)]
+    seen, uniq = set(), []
+    for o in out:
+        if (o[0], o[1], o[3]) not in seen: seen.add((o[0], o[1], o[3])); uniq.append(o)
+    return uniq
+
+
+def yaku(n):
+    """￠ゝ で量へ訳した、成功の形を返す(06.txt:155 ○切粉 ￠(Layer1)ゝ h → 質量[g])。
+
+    空復帰の形(⇒ 《◫先》)は訳せなかった記述なので、ここには入らない。"""
+    if isinstance(n, list): return [y for x in n for y in yaku(x)]
+    if not isinstance(n, tuple) or not n: return []
+    if n[0] == "遷移列" and n[2] == ["→"] and len(n[1]) == 2:
+        a, b = n[1]
+        if (a[0] == "接続" and a[2] == "ゝ" and a[1][0] == "作用" and a[1][2] == "￠"
+                and b[0] == "重み" and b[1][0] == "名前"):
+            return [(T._src(a[1][1]), b[1][1])]
+    return [y for x in n[1:] for y in yaku(x)]
+
+
+def hirogeru(n):
+    """￠ で層を移っている流れの名前を返す(07.txt:80 料理流 ￠(Layer3))。
+
+    展開した結果をどう書くかは原典に無いので、宣言の有無だけを見る。"""
+    if isinstance(n, list): return [y for x in n for y in hirogeru(x)]
+    if not isinstance(n, tuple) or not n: return []
+    if n[0] == "作用" and n[2] == "￠" and n[1][0] == "名前": return [n[1][1]]
+    return [y for x in n[1:] for y in hirogeru(x)]
+
+
+def handan(n):
+    """文に現れる 判断_X(選択 ∣ 条件, 断面) をすべて返す。引数が三つ未満なら断面が無いので見ない。"""
+    if isinstance(n, list): return [y for x in n for y in handan(x)]
+    if not isinstance(n, tuple) or not n: return []
+    if n[0] == "位相項引数" and base(n[2]) == "判断" and len(n[3]) >= 3: return [n]
+    return [y for x in n for y in handan(x)]
+
+
+def naisou(n, me, ng):
+    """他主体の内側を直接書いていないか。S→T の外在物の引数は報告の中身なので辿らない。"""
+    if isinstance(n, list):
+        for x in n: naisou(x, me, ng)
+        return
+    if not isinstance(n, tuple) or not n: return
+    if n[0] in ("位相項", "位相項引数"):
+        if yuki(n[2]): return
+        s = subj(n[2])
+        if base(n[2]) in NAISOU and s and s != me:
+            ng(f"{n[1]}{n[2]} は {s} の内側。{me} の帳簿には報告としてしか書けない(doc2:139)")
+    if n[0] == "主体添字" and str(n[2]).strip("{}") != me:
+        ng(f"{n[1][1] if n[1][0]=='場' else ''}…_{n[2]} は {n[2]} の認識。{me} の帳簿には書けない(doc2:139)")
+    if n[0] in ("適用", "適用引数") and T._shu(n[1]) and subj(n[1]) not in (None, me):
+        ng(f"{n[1]} は他主体の記憶。帳簿は統合しない(doc3:49)")
+    for x in n: naisou(x, me, ng)
+
+
+def icchi(n, ng):
+    """二主体の読みの一致を確定していないか。《◫[ゝ_A≡ゝ_B]》 だけが許される(doc2:266)。"""
+    if isinstance(n, list):
+        for x in n: icchi(x, ng)
+        return
+    if not isinstance(n, tuple) or not n: return
+    if n[0] == "命題付き" and n[1][:2] == ("位相項", "◫"): return
+    if n[0] == "命題" and n[1] in ("≡", "≠") and n[2] and n[3] and n[2][2] != n[3][2]:
+        ng("主体の異なる読みの一致・不一致を確定した。〒 からも ▽ からも導けない。《◫[…]》 で持つ(doc2:266・§9.2)")
+    for x in n: icchi(x, ng)
+
+
+# ── 突合 ─────────────────────────────────────────────────
+def totsugou(prog):
+    """第三者 O が帳簿を並べて、差出人の ① と宛先の ③『』 を引き合わせる(doc3:264)。
+
+    食い違いは違反ではない。ここで分かることは O の観測であって、
+    当事者の帳簿には書き戻さない。帳簿が手元に無ければ、それも ◫ のまま返す。"""
+    okuri, uke, mati = [], [], []
+    aru = prog.aru
+    for l in prog:
+        w = l["枠"]
+        if not w or w["契約"]: continue
+        for mark, b in stmts(l["木"]):
+            if b[0] == "非導出": continue
+            for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):
+                mati += [(w["主体"], x[2], l["行"]) for k, s, c in fields(d) if k == "《"
+                         for e in c for x in leaf(e) if x[1] == "◫" and yuki(x[2]) and yuki(x[2])[1] == w["主体"]]
+            if T.dan(b): continue
+            if mark == "①":
+                okuri += [(w["主体"], T._src(x), x[2], l["行"]) for x in leaf(b) if yuki(x[2])]
+            elif mark == "③":
+                uke += [(w["主体"], T._src(x), x[2], l["行"]) for k, s, c in fields(b) if k == "『"
+                        for e in c for x in leaf(e) if yuki(x[2])]
+    out = []
+    for me, s, nm, ln in uke:
+        S = yuki(nm)[0]
+        if S not in aru: out.append(("照合不能", nm, f"{me} は {s} を受けたが、{S} の帳簿が手元に無い"))
+        elif not any(a == S and t == s for a, t, _, _ in okuri):
+            out.append(("発行記録なし", nm, f"{me} が受けた {s} の発行が {S} の帳簿に無い"))
+    for me, s, nm, ln in okuri:
+        D = yuki(nm)[1]
+        if D not in aru: out.append(("照合不能", nm, f"{me} は {s} を出したが、{D} の帳簿が手元に無い"))
+        elif not any(a == D and t == s for a, t, _, _ in uke):
+            out.append(("受領記録なし", nm, f"{me} は {s} を出した。{D} の帳簿に受領が無い"))
+    for me, nm in dict.fromkeys((m, n) for m, n, _ in mati):
+        if any(a == me and x == nm for a, _, x, _ in uke): continue
+        S = yuki(nm)[0]
+        if S not in aru: out.append(("照合不能", nm, f"{me} は {nm} を待っている。{S} の帳簿が手元に無い"))
+        elif not any(a == S and x == nm for a, _, x, _ in okuri):
+            out.append(("発行記録なし", nm, f"{me} は {nm} を待っている。{S} の帳簿に発行が無い"))
+    # 〒 は当事者それぞれの帳簿に載る。最後に書かれた位相を並べる
+    kou = {}
+    for l in prog:
+        w = l["枠"]
+        if not w or w["契約"]: continue
+        for _, b in stmts(l["木"]):
+            for d in T.dan(b):
+                for x in leaf(d["終点"]):
+                    if base(x[2]) == "〒" and is_kaku(x): kou.setdefault(x[2], {})[w["主体"]] = x[1]
+    for nm, d in kou.items():
+        if len(set(d.values())) > 1:
+            out.append(("拘束の記載差", nm, "、".join(f"{m} の帳簿では {p}{nm}" for m, p in d.items())))
+    return out
+
+
+def shoukai(prog, hyou):
+    """第三者が記録票(Layer1)を帳簿と引き合わせる。値そのものの正しさは見ない。
+
+    記録票は時間数学上の存在ではなく、実装・文書・ログ側の形式(doc2:699)。
+    見るのは三つだけ: その断面があるか、その名前を観測しているか、書かれた計算が成り立つか。"""
+    out = []
+    dan = {}                                   # (主体, 断面) → その断面で観測した名前
+    for l in prog:
+        w = l["枠"]
+        if not w or w["契約"]: continue
+        k = (w["主体"], w["断面"]); dan.setdefault(k, set())
+        for mark, b in stmts(l["木"]):
+            if b[0] == "非導出": continue
+            for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):
+                dan[k] |= {x[2] for kk, s, c in fields(d) if kk in "『〔" and s in (None, w["主体"])
+                           for e in c for x in leaf(e)}
+    for me, ln in hyou:
+        c = ln.split("\t")
+        if (me, c[1]) not in dan:
+            out.append(("断面が無い", c[1], f"{me} の帳簿に断面 {c[1]} が無い")); continue
+        if c[0] == "値":
+            x = c[2].split(".")[0]
+            if x not in dan[(me, c[1])]:
+                out.append(("観測が無い", c[2], f"{me} は {c[1]} で {x} を観測していない。値だけが在る"))
+        elif c[0] == "比":
+            m = re.fullmatch(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)", c[2])
+            if not m: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
+            try: x, y = float(m[1]), float(m[3])
+            except ValueError: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
+            if not {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y, "=": x == y}[m[2]]:
+                out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
+            atai = {z.split("\t")[2]: z.split("\t")[3] for s, z in hyou if s == me and z.startswith("値\t" + c[1] + "\t")}
+            for nm, v in zip(c[3].split(","), (m[1], m[3])):
+                if atai.get(nm) != v:
+                    out.append(("値と計算が違う", nm, f"{me} {c[1]}: {nm} は {atai.get(nm, '記録票に無い')} なのに {v} で計算している"))
+    # 翻訳の照合。成功と書いた行には、その量の値が記録票に要る(04.txt:102 部分写像)
+    for l in prog:
+        w = l["枠"]
+        if not w or w["契約"]: continue
+        for _, b in stmts(l["木"]):
+            for nm, ryou in yaku(b):
+                atta = any(me == w["主体"] and z.split("\t")[:2] == ["値", w["断面"]]
+                           and z.split("\t")[2].split(".")[-1] == ryou for me, z in hyou)
+                if not atta:
+                    out.append(("訳せていない", ryou,
+                                f"{w['主体']} {w['断面']}: {nm} を {ryou} へ訳したと書いたが、記録票に値が無い"))
+    return out
+
+
+if __name__ == "__main__":
+    pr = load("\n".join(open(f, encoding="utf-8").read() for f in sys.argv[1:]))
+    e = check(pr); t = totsugou(pr)
+    print(f"{len(pr)}式 / 違反 {len(e)} / 突合の食い違い {len(t)}")
+    for r, ln, s, m in e: print(f"  {r} {ln}行 {s}\n     {m}")
+    for k, _, m in t: print(f"  突合 [{k}] {m}")
+    sys.exit(bool(e))

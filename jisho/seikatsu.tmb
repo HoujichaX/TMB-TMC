@@ -1,0 +1,6 @@
+# 生活辞書(Layer2)。冷蔵庫モデル。辞書だけを差し替える
+辞書:
+  〘 ●食材 → 調理 → ●料理 → 食事 → ●満腹 〙 =: 料理流
+  〘 ●milk → 調理 → ●milk_toast → 食事 → calorie(●A) 〙 =: 朝食流
+  〘 ●pork ●rice ●egg → 調理 → ●fried_rice → 食事 → calorie(●A) 〙 =: 昼食流
+  〘 ●lettuce ●tomato → 調理 → ●salad → 食事 → calorie(●A) 〙 =: 夕食流
