@@ -1,6 +1,8 @@
 // C++TMC 最小版
 #pragma once
+#include <cwctype>
 #include <fstream>
+#include <locale>
 #include <map>
 #include <iomanip>
 #include <sstream>
@@ -14,6 +16,18 @@
 namespace tmc {
 using S = std::string;
 inline S su(double v) { std::ostringstream q; q << std::setprecision(15) << v; return q.str(); }
+// 名前がすべて英数字か。tmc.py の isalnum、tmc.rs の is_alphanumeric に合わせ、ASCII の外の字も数える(′ は英数字でない)
+inline bool eisuuji(const S& s) {
+    static const std::locale loc("C.UTF-8");
+    for (size_t i = 0; i < s.size();) {
+        unsigned char c = s[i]; int m = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
+        wchar_t w = m == 1 ? c : c & (0x7F >> m);
+        for (int j = 1; j < m; ++j) w = (w << 6) | (s.at(i + j) & 0x3F);
+        if (!std::isalnum(w, loc)) return false;
+        i += m;
+    }
+    return !s.empty();
+}
 struct Michaku { S na; explicit operator bool() const = delete; };   // 《◫na》。真偽として読むとコンパイルが通らない
 struct Todoita { S id, shubetsu, siki; std::map<S, double> atai{}; explicit operator bool() const = delete; };
 struct Mado {};
@@ -29,8 +43,8 @@ inline std::optional<std::pair<S, S>> okuri(const S& s) {
 }
 class Shutai {
     S na, keiro, kami; std::vector<S> gyo; int n = 0, k = 0; std::set<S> mita; std::vector<Todoita> tame; S tau; std::vector<S> hyou; std::map<S, double> atai; std::map<S, S> tani; std::set<S> jisho;
-    S fu() const { return na.size() == 1 ? na : "{" + na + "}"; }
-    S tfu() const { return na.size() == 1 ? na : "D"; }   // 断面のラベルの接頭(tmc.py と同じ。A′ は D)
+    S fu() const { return eisuuji(na) ? na : "{" + na + "}"; }
+    S tfu() const { return eisuuji(na) ? na : "D"; }   // 断面のラベルの接頭(tmc.py と同じ。A′ は D)
     static std::vector<S> kiru(const S& l) {
         std::vector<S> r{""}; for (char c : l) if (c == '\t') r.push_back(""); else r.back() += c; return r;
     }

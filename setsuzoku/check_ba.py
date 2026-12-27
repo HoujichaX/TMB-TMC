@@ -155,4 +155,19 @@ for g in CMD:
     t(f"G 残り方三つ({g}): 違反なし",not e,e)
     t(f"G 残り方三つ({g}): どれも _{{A′}}",len(L)==3 and all(l.endswith("』_{A′}") for l in L),L)
     moto=moto or s; t(f"G 残り方三つ({g}): 帳簿が Python と同じ",s==moto)
+# ── 二文字の名前。場の添え方と断面のラベルが三言語で同じになること ──
+# 場面の役に二文字の名前は無いので、TMC を直接呼ぶ
+open(W+"/na.cpp","w",encoding="utf-8").write('#include "'+D+'/tmc.hpp"\nint main(int,char**v){tmc::Shutai s("AB","R1",v[1]); s.danmen(); s.yakusu("◫idea","h","時刻"); s.atsumeru({}); s.owaru();}')
+open(W+"/na.rs","w",encoding="utf-8").write('#[path="'+D+'/tmc.rs"] mod tmc; fn main(){let v:Vec<String>=std::env::args().collect(); let mut s=tmc::Shutai::new("AB","R1",&v[1]); s.danmen(); let _=s.yakusu("◫idea","h","時刻"); s.atsumeru([]); s.owaru();}')
+open(W+"/na.py","w",encoding="utf-8").write('import sys; sys.path.insert(0,'+repr(D)+'); sys.dont_write_bytecode=True\nfrom tmc import *\ns=Shutai("AB","R1",sys.argv[1]); s.danmen(); s.yakusu("◫idea","h","時刻"); s.atsumeru(); s.owaru()')
+for c in (["g++","-std=c++20","-Wall","-Wextra","-Werror",W+"/na.cpp","-o",W+"/na_cpp"],["rustc","--edition","2021","-A","warnings",W+"/na.rs","-o",W+"/na_rs"]):
+    r=subprocess.run(c,capture_output=True,text=True); t("二文字の名前の試験がビルドできる",r.returncode==0,r.stderr[:2000])
+moto=None
+for g,c in (("py",[sys.executable,W+"/na.py"]),("cpp",[W+"/na_cpp"]),("rs",[W+"/na_rs"])):
+    p=f"{W}/na_{g}.tmb"
+    subprocess.run(c+[p],input="@\tZ1\t報告\t●提案_{X→AB}(点検)\n▷\t作業窓の終わり\n",capture_output=True,text=True,encoding="utf-8",check=True)
+    s=open(p,encoding="utf-8").read(); e=G.check(G.load(s))
+    t(f"二文字の名前({g}): 違反なし",not e,e)
+    t(f"二文字の名前({g}): 場は括らず _AB、ラベルは τAB",s.count("_AB")==2 and "_{AB}" not in s and "τAB1" in s and "τAB2" in s,s)
+    moto=moto or s; t(f"二文字の名前({g}): 帳簿が Python と同じ",s==moto,s)
 shutil.rmtree(W); print(f"接続試験03: OK {ok} / NG {ng}(実行 {n} 回)"); sys.exit(bool(ng))
