@@ -5,10 +5,10 @@
 **v0.3(2026-12-28)。**辞書の書式と検査二件、差し替え試験17件。v0.2 で TMC 側からも辞書を読むようにし、v0.3 で合流・分岐の棚卸し(§5.5)を足した。
 
 ```
-tm/jisho/kikai.tmb        機械辞書(工場モデル)
-tm/jisho/seikatsu.tmb     生活辞書(冷蔵庫モデル)
-tm/jisho/ichinichi.tmb    生活辞書を使う一日のプログラム(07.txt:§6)
-tm/jisho/check_jisho.py   試験17件
+jisho/kikai.tmb        機械辞書(工場モデル)
+jisho/seikatsu.tmb     生活辞書(冷蔵庫モデル)
+jisho/ichinichi.tmb    生活辞書を使う一日のプログラム(07.txt:§6)
+jisho/check_jisho.py   試験17件
 ```
 
 ## 1. 原典が構造を決めている(A／明示定義)

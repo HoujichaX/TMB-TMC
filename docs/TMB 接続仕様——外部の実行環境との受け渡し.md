@@ -5,16 +5,16 @@
 **v0.4(2026-12-28)。**接続試験01(03-B の筋)、02(03-A を復旧まで。割り当て27通り)、03(03-C〜H。割り当ての入れ替えまで)、04(`￠ゝ` の翻訳可否)を通した。v0.3 で数値の置き場(§4.5)、v0.4 で翻訳の試み方(§4.6)を決めた。分類は、特に書かない限り **D／設計判断**。
 
 ```
-tm/setsuzoku/tmc.hpp  tmc.py  tmc.rs    各言語の TMC 最小版(各120〜150行)
-tm/setsuzoku/a.cpp  b.py  c.rs          試験01の三主体
-tm/setsuzoku/yaku.cpp  yaku.py  yaku.rs 試験02。どれも A・B・C の三役を持つ
-tm/setsuzoku/ba.py  ba.cpp  ba.rs       試験03。03-C〜H の役
-tm/setsuzoku/senban.py  senban.cpp  senban.rs   試験04。訳せる ○ と訳せない ○
-tm/setsuzoku/keiro.py                   経路と世界(主体ではない)
-tm/setsuzoku/check_setsuzoku.py         接続試験01(47件)
-tm/setsuzoku/check_yaku.py              接続試験02(57件、実行392回)
-tm/setsuzoku/check_ba.py                接続試験03(144件、実行824回)
-tm/setsuzoku/check_honyaku.py           接続試験04(50件、実行11回)
+setsuzoku/tmc.hpp  tmc.py  tmc.rs    各言語の TMC 最小版(各120〜150行)
+setsuzoku/a.cpp  b.py  c.rs          試験01の三主体
+setsuzoku/yaku.cpp  yaku.py  yaku.rs 試験02。どれも A・B・C の三役を持つ
+setsuzoku/ba.py  ba.cpp  ba.rs       試験03。03-C〜H の役
+setsuzoku/senban.py  senban.cpp  senban.rs   試験04。訳せる ○ と訳せない ○
+setsuzoku/keiro.py                   経路と世界(主体ではない)
+setsuzoku/check_setsuzoku.py         接続試験01(47件)
+setsuzoku/check_yaku.py              接続試験02(57件、実行392回)
+setsuzoku/check_ba.py                接続試験03(144件、実行824回)
+setsuzoku/check_honyaku.py           接続試験04(50件、実行11回)
 ```
 
 ## 1. 三つの役
