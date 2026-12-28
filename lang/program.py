@@ -117,15 +117,25 @@ def shin(n):
     f = [l for _, _, c in fields(n) for e in c for l in leaf(e)]
     return f or leaf(n) or [n]
 
+def uhen(migi, l):
+    """契約の右辺 migi が、確定項 l(● ○ ⊘)に当たるか。
+
+    位相記号がある右辺は、記号まで同じときだけ当たる(doc2:662)。
+    記号の無い裸の名前は ● ○ ⊘ のどれにも当たる(持ち主の決定。原典に明文は無い)。
+    名前は字面が同じものだけ。引数などが付いた形にはこの読みを広げていない。"""
+    if migi[0] == "名前": return migi[1] == l[2]
+    R = leaf(migi)
+    return bool(R) and R[0][1] == l[1] and match(R[0], l)
+
 def keiyaku_ihan(src, l, keiyaku):
     """起点がすべて契約の左辺に当たり、終点が右辺に当たるなら、その契約を返す。
     左辺のほかに根拠(関係履歴など)があれば契約は禁じていない(doc1:238)。"""
     for k in keiyaku:
-        R = leaf(k[2]); Ls = [z for x in parts(k[1]) for z in shin(x)]
+        Ls = [z for x in parts(k[1]) for z in shin(x)]
         def hit(c): return any(match(L, c) if L[0].startswith("位相項") and c[0].startswith("位相項")
                                else T._src(L) == T._src(c) for L in Ls)
-        # 右辺は位相記号(● ○ ⊘)まで同じときだけ当たる(doc2:662)。左辺の記号は比べていない(未決)
-        if R and R[0][1] == l[1] and match(R[0], l) and all(hit(c) for x in src for c in shin(x)): return k
+        # 左辺の記号は比べていない(未決)
+        if uhen(k[2], l) and all(hit(c) for x in src for c in shin(x)): return k
     return None
 
 def stmts(tree):
