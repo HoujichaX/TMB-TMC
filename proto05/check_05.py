@@ -108,6 +108,7 @@ onaji("比 を書き忘れると向きは黙って通る", kekka(kae("9:10", "�
 onaji("当たった候補だけを引いて照合できる", kekka(kae("9:50", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟", "《●上昇[0.3]》 ≟")), NASHI)
 onaji("時刻を付けない予測は、後の断面の照合にも使える", kekka(tasu("15:00", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟ 〔●上昇 ∎〕")), NASHI)
 onaji("時刻の順は見ない", kekka(SRC.replace("9:10", "15:30"), [(m, z.replace("9:10", "15:30")) for m, z in HYOU]), NASHI)
+onaji("値が未観測の《●》も、後の照合の「予測」に数える", kekka(tasu("13:30", "《●架空株》 ≟ 〔●上昇 ∎〕")), NASHI)
 onaji("根拠の無い評価も通る", kekka(tasu("9:00", "＊荒い ⊝ → ？荒い")), NASHI)
 onaji("知らせの本文は何でも通る", kekka(hyou=[(m, z.replace("架空の増益の発表", "架空の減益の発表")) for m, z in HYOU]), NASHI)
 onaji("同じ断面に値が二行あると、前の行は黙って捨てる", kekka(hyou=[("A", "値\t9:10\t架空株.終値\t9999\t円\tR1")] + HYOU), NASHI)
