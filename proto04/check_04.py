@@ -117,6 +117,26 @@ onaji("▽ を通さない語は見ない", muki(swap("▽^{(A,R1,τA3)}(●架�
 onaji("語は表が持つ。別の語でも同じに働く", muki(GYAKU.replace("『●上昇』_A", "『●増加』_A"), hyo=["増加\t>\t値,前"]), [("向きが逆", "増加")])
 onaji("読めない表の行は知らせる", [x[0] for x in muki(hyo=["上昇 > 値,前"])], ["読めない表"])
 
+SA = "▽^{(A,R1,τA3)}(●架空株|τA3, ●架空株|τA2)"
+ATO = SA + " → 『●下降』_A"
+def ato(gyou, hyou=HYOU):
+    """τA3 の下降の行の後に一行足して、表を渡した照合を返す。"""
+    return muki(swap(ATO, ATO + "\n  " + gyou), hyou)
+onaji("同じ形の → の行なら出る", ato(SA + " → 『●上昇』_A"), [("向きが逆", "上昇")])
+onaji("⟹ の先は予測なので見ない", ato(SA + " ⟹ 『●上昇』_A"), [])
+onaji("他主体の添字の場は見ない", ato(SA + " → 『●上昇』_B"), [])
+onaji("《 》 の語は見ない", ato(SA + " → 《●上昇》_A"), [])
+onaji("P『 』 の語は黙って通る", ato(SA + " → P『●上昇』_A"), [])
+onaji("括弧なしの語は黙って通る", ato(SA + " → ●上昇"), [])
+onaji("▽ の二項の対象が違えば見ない", ato("▽^{(A,R1,τA3)}(●架空株|τA3, ●別株|τA2) → 『●上昇』_A"), [])
+# 比 は主体ごと。B の「架空株」の比は A の語に使わず、A の比は B の語に使わない
+B_HI = [("B", l.replace("900<1150", "1150>900")) for _, l in HYOU if l.startswith("比\tτA3")]
+onaji("別の主体の 比 は使わない", [x for x in muki(hyou=HYOU + B_HI) if x[0] == "向きが逆"], [])
+onaji("自分の 比 が無ければ、他の主体の 比 があっても黙って通す",
+      [x for x in muki(GYAKU, NASHI_HI + [("B", l) for _, l in HYOU if l.startswith("比\tτA3")]) if x[0] == "向きが逆"], [])
+MAZE = hi("架空株.値,架空株.前", "架空株.値,別株.前")
+onaji("二つの名前の対象が違う 比 は使わない", [x for x in muki(GYAKU, MAZE) if x[0] == "向きが逆"], [])
+
 # 拾わない(rounds/07.md の「解析は通るが見ていない」。見るようにしたら、ここを直す)
 onaji("結果の後で、≟ の前の行に予測を書き足すと通る", kekka(swap("  " + P2, "  《●下降[0.9]》\n  《●下降[0.9]》 ≟")), NASHI)
 onaji("逆向き 〔 〕 ≟ 《 》 は見ない", kekka(swap(P2 + " 〔●下降 ∎〕", "〔●下降 ∎〕 ≟ 《●横ばい[0.9]》"))[0], set())

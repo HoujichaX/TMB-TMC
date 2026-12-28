@@ -478,6 +478,7 @@ def muki_awase(prog, hyou, muki):
         if not w or w["契約"]: continue
         for _, b in stmts(l["木"]):
             for d in T.dan(b):
+                if d["記号"] == "⟹": continue          # 時制写像の先は予測。記録した向きではない(08.txt:97)
                 if d["起点"][0] != "差分" or not isinstance(d["起点"][1], list): continue
                 taishou = {x[2] for a in d["起点"][1] for x in leaf(a)}
                 if len(taishou) != 1: continue
