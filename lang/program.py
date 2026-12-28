@@ -22,7 +22,7 @@ import parse_tmb as T
 NAISOU = {"判断", "目的", "目標", "問題", "影響評価", "採用", "事後検証"}
 # 主体から主体へ外在化される語。_{S→T} で差出人と宛先を持つ
 KISOKU = ["R1要求から実現", "R2未確定から確定", "R3判断から状態変化", "R4契約が禁じる導出",
-          "R5他主体の内側", "R6意味一致の確定", "R7同名から同一", "R8帳簿の外の主張", "R9観測の根拠なし", "R10過去の判断の書き換え", "R11経路の成立が未観測", "R12断面の不整合", "R13往復則", "R14辞書の食い違い", "R15展開が宣言と違う"]
+          "R5他主体の内側", "R6意味一致の確定", "R7同名から同一", "R8帳簿の外の主張", "R9観測の根拠なし", "R10過去の判断の書き換え", "R11経路の成立が未観測", "R12断面の不整合", "R13往復則", "R14辞書の食い違い", "R15展開が宣言と違う", "R16立てていない予測の照合"]
 
 
 # ── 読み込み ─────────────────────────────────────────────
@@ -144,6 +144,20 @@ def stmts(tree):
     return [(mark, x) for x in (b[1] if b[0] == "並列" else [b])]
 
 
+def hiraku(n):
+    """fields() に加えて、P『…』(09.txt:135)は中の場を読む。R16 だけで使う。"""
+    if n[0] == "場付き名前": return fields(n[2])
+    if n[0] == "主体添字" and n[1][0] == "場付き名前": return fields(("主体添字", n[1][2], n[2]))
+    return fields(n)
+
+def shougou(n):
+    """その帳簿で書いた ≟ の左辺。引数の中(報告の中身)は辿らない。"""
+    if isinstance(n, list): return [y for x in n for y in shougou(x)]
+    if not isinstance(n, tuple) or not n or n[0] in ("位相項引数", "適用引数"): return []
+    hidari = [n[1]] if n[0] == "接続" and n[2] == "≟" else []
+    return hidari + [y for x in n for y in shougou(x)]
+
+
 # ── 検査 ─────────────────────────────────────────────────
 def check(prog, off=()):
     """off に規則の番号(R1 など)を入れると、その規則を外す(ガード試験用)。"""
@@ -163,6 +177,7 @@ def check(prog, off=()):
     hanrei = {}                          # (主体, 判断, 選択, 断面) → 最初に書かれた条件
     keiro = {}                           # 主体ごとに、成立を認めた経路。最初の見出しの経路は宣言で与える
     mita, tatta, kieta = {}, {}, {}      # 主体ごとに: 観測した項 / 根拠を得て立った項 / ○になった名前
+    yosoku = {}                          # 主体ごとに: 前の行までに立てた予測(候補の集合)
 
     for line in prog:
         w = line["枠"]
@@ -181,6 +196,25 @@ def check(prog, off=()):
         if w["経路"] not in kr:
             if any(z[1] == "●" and z[2] == w["経路"] for z in M + K): kr.add(w["経路"])
             else: ng("R11", line, f"{me} は経路 {w['経路']} の成立を観測していない。採用や要求だけでは観測に使えない(目的論 §11.4)")
+        # R16 ≟ は立てた予測と記録の照合(08.txt:106)。左辺の場の候補は、前の行の一つの予測に
+        # 揃っていること。一部だけの照合は原典にある(08.txt:157→165)。当否は判定しない
+        Y, tateta = yosoku.setdefault(me, []), []
+        for _, b in stmts(line["木"]):
+            if b[0] == "非導出": continue
+            for h in shougou(b):
+                for k, s, c in hiraku(h):
+                    x = {T._src(e) for e in c}
+                    if k in "《『" and s in (None, me) and not any(x <= y for y in Y):
+                        ng("R16", line, f"{k}{' '.join(sorted(x))}{T.FIELD[k]} は、{me} の帳簿で前に立てた予測に無い。照合するのは立てた予測(08.txt:106)")
+            # 予測と数えるのは、式に直接書いた 《 》 と、⟹ の先の 《 》『 』(08.txt:97,130-138)。
+            # 報告の引数の中の 《 》 は他から届いた中身なので数えない
+            dans = T.dan(b)
+            saki = [(d["終点"], "《『" if d["記号"] == "⟹" else "《") for d in dans]
+            moto = [(d["起点"], "《") for d in dans] if dans else [(b, "《")]
+            for item, kakko in moto + saki:
+                if item[0] == "接続" and item[2] == "≟": continue
+                tateta += [{T._src(e) for e in c} for k, s, c in hiraku(item) if k in kakko and s in (None, me)]
+        Y += tateta
         for mark, b in stmts(line["木"]):
             if b[0] == "非導出": continue
             for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):
