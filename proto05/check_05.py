@@ -48,6 +48,16 @@ onaji("コマンド一行で三つの件数が出る", (r.returncode, r.stdout),
 onaji("作例は式ごとの検査も通る", kekka(), NASHI)
 onaji("断面の数", len(re.findall(r"^\(A, R1,", SRC, re.M)), 32)
 ATARI = re.findall(r"# (当たり|外れ)\(", SRC)
+def chuki():
+    """≟ の行の注記と、重みから決まる注記が違う断面。"""
+    out = []
+    for t in re.findall(r"^\(A, R1, ([\d:]+)\):", SRC, re.M):
+        for w, kiroku, chu in re.findall(r"《(.*)》 ≟ 〔●(\S+) ∎〕\s+# (\S+?)\(", danmen(t)):
+            w = {k: float(v) for k, v in re.findall(r"●([^\s|\[]+)\[([\d.]+)\]", w)}
+            top = [k for k in w if w[k] == max(w.values())]
+            if chu != ("同率" if len(top) > 1 else "当たり" if top == [kiroku] else "外れ"): out.append((t, chu))
+    return out
+onaji("当たり・外れ・同率の注記が重みと合う", chuki(), [])
 onaji("当たる予測と外れる予測の両方がある", set(ATARI), {"当たり", "外れ"})
 
 # ── 拾うもの ──
@@ -59,7 +69,35 @@ onaji("安値の値だけを書き換える", kekka(hyou=hi("9:10", ("安値\t10
 onaji("五つの量のどれかが記録票に無い", "訳せていない" in kekka(hyou=[h for h in HYOU if not h[1].startswith("値\t9:10\t架空株.出来高")])[2], True)
 onaji("知らせを受けていないのに出した側にある", kekka(SRC.replace(danmen("9:50"), "\n".join(z for z in danmen("9:50").split("\n") if "知らせ" not in z).replace(" ＋ M_A(○増益|9:50)", "")))[1], {"受領記録なし"})
 onaji("知らせを出した側の帳簿が無い", kekka(SRC.split("# ── 知らせを出す側")[0])[1], {"照合不能"})
-onaji("届かない断面に値がある", kekka(hyou=HYOU + [("A", "値\t13:20\t架空株.終値\t1055\t円\tR1")]), shougou("観測が無い"))
+onaji("未観測の有数(《●》)の断面に値がある", kekka(hyou=HYOU + [("A", "値\t13:20\t架空株.終値\t1055\t円\tR1")]), shougou("観測が無い"))
+
+# ▽ の語を一つずつ、同じ組の別の語に替える。全部「向きが逆」になる
+KUMI = {("終値", "前終値"): ("上昇", "下降", "横ばい"), ("値幅", "前値幅"): ("拡大", "縮小", "同幅"),
+        ("出来高", "前出来高"): ("増加", "減少", "同量"), ("終値", "寄値"): ("日中高", "日中安", "日中同値")}
+def shoku(src, hyou=HYOU): return {x[0] for x in G.shoukai(G.load(src), hyou, MUKI)}
+kazu, nogashi = 0, []
+for t in re.findall(r"^\(A, R1, ([\d:]+)\):", SRC, re.M):
+    for go in re.findall(r"→ 『(.*)』_A", danmen(t)):
+        for w in re.findall(r"●([^\s』]+)", go):
+            for betsu in next(g for g in KUMI.values() if w in g):
+                if betsu == w: continue
+                kazu += 1
+                if shoku(kae(t, go, go.replace("●" + w, "●" + betsu))) != {"向きが逆"}: nogashi.append((t, w, betsu))
+onaji("帳簿の語を一つずつ替えると全部出る", (kazu > 0, nogashi), (True, []))
+
+# 作例に出ない向きもあるので、記録票の側を >, <, = に作り替えて、対応表の行を一つずつ当てる
+for (a, b), go in KUMI.items():
+    t = "15:00" if b == "寄値" else "9:10"
+    mae, ima = next((g, w) for g in re.findall(r"→ 『(.*)』_A", danmen(t)) for w in go if "●" + w in g)
+    x = next(int(z.split("\t")[3]) for _, z in HYOU if z.startswith(f"値\t{t}\t架空株.{a}\t"))
+    for fugou, sa, tadashii in ((">", -1, go[0]), ("<", 1, go[1]), ("=", 0, go[2])):
+        hyou = []
+        for m, z in HYOU:
+            if z.startswith(f"値\t{t}\t架空株.{b}\t"): z = "\t".join(z.split("\t")[:3] + [str(x + sa)] + z.split("\t")[4:])
+            elif z.startswith(f"比\t{t}\t") and z.endswith(f"架空株.{a},架空株.{b}"): z = f"比\t{t}\t{x}{fugou}{x + sa}\t架空株.{a},架空株.{b}"
+            hyou.append((m, z))
+        got = {w: shoku(kae(t, mae, mae.replace("●" + ima, "●" + w)), hyou) for w in go}
+        onaji(f"{a}{fugou}{b} で合う語は {tadashii} だけ", got, {w: set() if w == tadashii else {"向きが逆"} for w in go})
 
 # ── 見ないもの(rounds/13.md)。見るようにしたら、ここを直す ──
 TAKANE = hi("9:10", ("高値\t1012", "高値\t1001"), ("1012>1004\t", "1001<1004\t"), ("1012>1010\t", "1001<1010\t"))
@@ -68,7 +106,7 @@ onaji("値幅が 高値−安値 と違っても通る", kekka(hyou=hi("9:00", (
 onaji("前終値が前の断面の終値と違っても通る", kekka(hyou=hi("9:10", ("前終値\t1004", "前終値\t1001"), ("1010>1004\t架空株.終値,架空株.前終値", "1010>1001\t架空株.終値,架空株.前終値"))), NASHI)
 onaji("比 を書き忘れると向きは黙って通る", kekka(kae("9:10", "『●上昇 ●", "『●下降 ●"), [h for h in HYOU if not ("\t9:10\t" in h[1] and "架空株.前終値" in h[1] and h[1].startswith("比"))])[2] & {"向きが逆"}, set())
 onaji("当たった候補だけを引いて照合できる", kekka(kae("9:50", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟", "《●上昇[0.3]》 ≟")), NASHI)
-onaji("予測の先の時刻を書いても、別の時刻の照合を通す", kekka(tasu("15:00", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟ 〔●上昇 ∎〕")), NASHI)
+onaji("時刻を付けない予測は、後の断面の照合にも使える", kekka(tasu("15:00", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟ 〔●上昇 ∎〕")), NASHI)
 onaji("時刻の順は見ない", kekka(SRC.replace("9:10", "15:30"), [(m, z.replace("9:10", "15:30")) for m, z in HYOU]), NASHI)
 onaji("根拠の無い評価も通る", kekka(tasu("9:00", "＊荒い ⊝ → ？荒い")), NASHI)
 onaji("知らせの本文は何でも通る", kekka(hyou=[(m, z.replace("架空の増益の発表", "架空の減益の発表")) for m, z in HYOU]), NASHI)
@@ -80,8 +118,24 @@ onaji("区間内の向き(陽線・陰線)は、③ で書けば値と逆でも�
 NAGAI = "▽^{(A,R1,13:10)}(●架空株|13:10, ●架空株|10:00) → 『●下降』_A"
 onaji("長い区間の差に同じ語を使うと、正しくても『向きが逆』", kekka(tasu("13:10", NAGAI)), shougou("向きが逆"))
 
+# ── 書ける ──
+def nichime(s): return re.sub(r"(?<![\d.])(\d{1,2}):(\d\d)(?!\d)", r"2日目\1時\2分", s)
+NS, NH = nichime(SRC), [(m, nichime(z)) for m, z in HYOU]
+onaji("日付と時刻を 2日目9時00分 の形で書く(帳簿・記録票・見出し)", ("(A, R1, 2日目9時00分):" in NS, kekka(NS, NH)), (True, NASHI))
+onaji("その形でも向きの逆は出る", shoku(NS.replace("『●上昇 ●縮小", "『●下降 ●縮小", 1), NH), {"向きが逆"})
+
+JUU = "《●上昇[0.4] ●下降[0.4] ●横ばい[0.2]》"
+def saki(p, q):
+    """9:00 の予測に先の時刻 p、9:10 の照合の左辺に q を付ける。"""
+    lab = lambda t: f"《●上昇|{t}[0.4] ●下降|{t}[0.4] ●横ばい|{t}[0.2]》"
+    s = kae("9:00", JUU, lab(p)); d = danmen("9:10"); assert JUU + " ≟" in d
+    return s.replace(d, d.replace(JUU + " ≟", lab(q) + " ≟", 1))
+onaji("予測に先の時刻を付けて、同じ時刻で照合する", kekka(saki("9:10", "9:10")), NASHI)
+onaji("片方の時刻だけ違うと出る", kekka(saki("9:10", "9:20")), ihan("R16"))
+onaji("先の時刻と、照合を書いた断面の違いは見ない", kekka(saki("9:50", "9:50")), NASHI)
+
 # ── 書けない(解析できない) ──
-for s in ("●架空株|12月28日9:00", "●架空株|1日目9:00"):
+for s in ("●架空株|12月28日9:00", "●架空株|1日目9:00"):  # 日付の後に : を使う形だけ
     try: T.parse(s); onaji("解析できない " + s, "解析できた", "解析できない")
     except T.Fail: onaji("解析できない " + s, "解析できない", "解析できない")
 
