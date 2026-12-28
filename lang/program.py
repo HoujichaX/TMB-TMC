@@ -17,6 +17,7 @@
 """
 import re, sys
 from itertools import chain
+from decimal import Decimal
 import parse_tmb as T
 
 # 主体の内側にある語。他主体の帳簿からは、報告の中身としてしか書けない(doc2:139)
@@ -440,6 +441,14 @@ def totsugou(prog):
     return out
 
 
+KAZU = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+def onaji_atai(a, b):
+    """記録票の値と 比 の値が同じか。字面が同じか、数として同じ(1150.0 と 1150)。
+    Decimal は字面のとおりに持つので、桁の大きい値を丸めて同じにしない。"""
+    if a == b: return True
+    return bool(a is not None and KAZU.fullmatch(a) and KAZU.fullmatch(b)) and Decimal(a) == Decimal(b)
+
+
 def shoukai(prog, hyou):
     """第三者が記録票(Layer1)を帳簿と引き合わせる。値そのものの正しさは見ない。
 
@@ -477,7 +486,7 @@ def shoukai(prog, hyou):
                 out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
             atai = {z[2]: z[3] for z in atai_gyou.get((me, c[1]), []) if len(z) > 2}
             for nm, v in zip(c[3].split(","), (m[1], m[3])):
-                if atai.get(nm) != v:
+                if not onaji_atai(atai.get(nm), v):
                     out.append(("値と計算が違う", nm, f"{me} {c[1]}: {nm} は {atai.get(nm, '記録票に無い')} なのに {v} で計算している"))
     # 翻訳の照合。成功と書いた行には、その量の値が記録票に要る(04.txt:102 部分写像)
     for l in prog:
