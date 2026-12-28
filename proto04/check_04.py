@@ -86,12 +86,43 @@ onaji("丸めれば等しい二つは = でない", hikaku(BIG, "=", SML), {"計
 # 向きの語と 比 の左右の順は対応づけていない(rounds/10.md の問い)
 onaji("比の左右を入れ替えて書いても通る", kekka(hyou=[(m, l.replace("比\tτA3\t900<1150\t架空株.値,架空株.前", "比\tτA3\t1150>900\t架空株.前,架空株.値")) for m, l in HYOU]), NASHI)
 
+# 向きの語と 比 の引き合わせ(rounds/11.md)。対応表を渡したときだけ
+MUKI = open(HERE + "/../jisho/muki.tsv", encoding="utf-8").read().split("\n")
+def muki(src=SRC, hyou=HYOU, hyo=MUKI):
+    return [(x[0], x[1]) for x in G.shoukai(G.load(src), hyou, hyo)]
+# τA3 の「下降」を、帳簿の辻褄が合うように全部「上昇」にする(予測の行は変えない)
+GYAKU = swap("〔●下降 ∎〕 ⇒ M_A(○下降|τA3)", "〔●上昇 ∎〕 ⇒ M_A(○上昇|τA3)",
+             swap("→ 『●下降』_A", "→ 『●上昇』_A")).replace("≟ 〔●下降 ∎〕", "≟ 〔●上昇 ∎〕").replace("○下降|τA3", "○上昇|τA3")
+def hi(a, b, s=HYOU):
+    assert any(a in l for _, l in s), a
+    return [(m, l.replace(a, b)) for m, l in s]
+MOTO, IREKAE = "比\tτA3\t900<1150\t架空株.値,架空株.前", "比\tτA3\t1150>900\t架空株.前,架空株.値"
+onaji("作例に表を渡しても指摘は無い", muki(), [])
+onaji("書き換えた帳簿は検査を通る", kekka(GYAKU), NASHI)
+onaji("下降を上昇に書き換えると指摘が出る", muki(GYAKU), [("向きが逆", "上昇")])
+onaji("向きの指摘は違反でない", G.check(G.load(GYAKU)), [])
+onaji("左右を入れ替えた比も、名前で読む", muki(hyou=hi(MOTO, IREKAE)), [])
+onaji("左右を入れ替えた比でも、逆の語は出る", muki(GYAKU, hi(MOTO, IREKAE)), [("向きが逆", "上昇")])
+onaji("比 が = なら、上昇とも下降とも合わない", muki(hyou=hi("900<1150", "900=1150")), [("計算が成り立たない", "τA3"), ("向きが逆", "下降")])
+onaji("<= は下降と矛盾しない", muki(hyou=hi("900<1150", "900<=1150")), [])
+onaji("<= は上昇と矛盾する方だけ出る", muki(GYAKU, hi("900<1150", "900<=1150")), [("向きが逆", "上昇")])
+NASHI_HI = [h for h in HYOU if not h[1].startswith("比\tτA3")]
+onaji("比 の行が無ければ黙って通す", muki(GYAKU, NASHI_HI), [])
+onaji("名前が表と合わなければ向きは黙って通す(値の照合だけが出る)", {x[0] for x in muki(GYAKU, hi("架空株.値,架空株.前", "架空株.値,架空株.昨"))}, {"値と計算が違う"})
+onaji("表に無い語は黙って通す", muki(GYAKU, hyo=["下降\t<\t値,前"]), [])
+FUTATSU = swap("→ 『●下降』_A", "→ 『●下降 ●上昇』_A")
+onaji("一つの断面に語が二つなら、合わない方が出る", muki(FUTATSU), [("向きが逆", "上昇")])
+onaji("別の対象の 比 は使わない", [x for x in muki(GYAKU, hi("架空株.値,架空株.前", "別株.値,別株.前")) if x[0] == "向きが逆"], [])
+onaji("▽ を通さない語は見ない", muki(swap("▽^{(A,R1,τA3)}(●架空株|τA3, ●架空株|τA2) → 『●上昇』_A", "『●架空株』_A → 『●上昇』_A", GYAKU)), [])
+onaji("語は表が持つ。別の語でも同じに働く", muki(GYAKU.replace("『●上昇』_A", "『●増加』_A"), hyo=["増加\t>\t値,前"]), [("向きが逆", "増加")])
+onaji("読めない表の行は知らせる", [x[0] for x in muki(hyo=["上昇 > 値,前"])], ["読めない表"])
+
 # 拾わない(rounds/07.md の「解析は通るが見ていない」。見るようにしたら、ここを直す)
 onaji("結果の後で、≟ の前の行に予測を書き足すと通る", kekka(swap("  " + P2, "  《●下降[0.9]》\n  《●下降[0.9]》 ≟")), NASHI)
 onaji("逆向き 〔 〕 ≟ 《 》 は見ない", kekka(swap(P2 + " 〔●下降 ∎〕", "〔●下降 ∎〕 ≟ 《●横ばい[0.9]》"))[0], set())
 onaji("左辺が場でない ≟ は見ない", kekka(swap(P2, "P(●横ばい) ≟")), NASHI)
 onaji("評価の語は何でも通る", kekka(swap("＊荒い", "＊穏やか")), NASHI)
-onaji("差の向きが比と逆でも通る", kekka(SRC.split("\n(A, R1, τA3)")[0].replace("→ 『●上昇』_A", "→ 『●下降』_A").replace("〔●上昇 ∎〕 ⇒ M_A(○上昇|τA2)", "〔●下降 ∎〕 ⇒ M_A(○下降|τA2)").replace("M_A(○上昇|τA2)』", "M_A(○下降|τA2)』"),
+onaji("対応表を渡さなければ、差の向きが比と逆でも通る", kekka(SRC.split("\n(A, R1, τA3)")[0].replace("→ 『●上昇』_A", "→ 『●下降』_A").replace("〔●上昇 ∎〕 ⇒ M_A(○上昇|τA2)", "〔●下降 ∎〕 ⇒ M_A(○下降|τA2)").replace("M_A(○上昇|τA2)』", "M_A(○下降|τA2)』"),
                                  [h for h in HYOU if h[1].split("\t")[1] in ("τA1", "τA2")]), NASHI)
 onaji("前の断面の値を揃えて書き換えても通る", kekka(hyou=[(m, l.replace("1000", "1100")) for m, l in HYOU]), NASHI)
 onaji("日本語の単位は翻訳の照合に掛からない", kekka(swap("値[JPY]", "値[円]"), hyou=[h for h in HYOU if not h[1].startswith("値\tτA1\t")]), NASHI)

@@ -449,11 +449,58 @@ def onaji_atai(a, b):
     return bool(a is not None and KAZU.fullmatch(a) and KAZU.fullmatch(b)) and Decimal(a) == Decimal(b)
 
 
-def shoukai(prog, hyou):
+# 不等号が許す大小(第一項が 小 -1 / 同 0 / 大 1)。値は比べず、書かれた記号だけを読む
+FUTOUGOU = {">": {1}, "<": {-1}, "=": {0}, ">=": {0, 1}, "<=": {-1, 0}}
+HIKAKU = re.compile(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)")
+
+def muki_awase(prog, hyou, muki):
+    """帳簿の語と 比 の不等号が逆でないかを引き合わせる。違反ではなく食い違い。
+
+    muki は対応表の行「語 <TAB> 不等号 <TAB> 名前,名前」。語も名前も表が持つ(07.txt:94 用途ごとに違う)。
+    語がどの対象のものかは ▽(●X…, ●X…) → 『●語』 の形から取る。ほかの書き方の語は見ない。"""
+    out, hyo = [], {}                          # 語 → [(許す大小, 名前1, 名前2)]
+    for z in muki:
+        if not z.strip() or z.startswith("#"): continue
+        c = [x.strip() for x in z.split("\t")]
+        na = [x.strip() for x in c[2].split(",")] if len(c) == 3 else []
+        if len(na) != 2 or na[0] == na[1] or c[1] not in FUTOUGOU:
+            out.append(("読めない表", z, f"対応表の行が読めない: {z}")); continue
+        hyo.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0], na[1]))
+    hi = {}                                    # (主体, 断面, 対象) → [(名前1, 名前2, 大小, 式)]
+    for me, ln in hyou:
+        c = ln.split("\t")
+        if c[0] != "比" or len(c) < 4: continue
+        m, na = HIKAKU.fullmatch(c[2]), [x.rsplit(".", 1) for x in c[3].split(",")]
+        if not m or len(na) != 2 or any(len(x) != 2 for x in na) or na[0][0] != na[1][0]: continue
+        hi.setdefault((me, c[1], na[0][0]), []).append((na[0][1], na[1][1], FUTOUGOU[m[2]], c[2]))
+    for l in prog:
+        w = l["枠"]
+        if not w or w["契約"]: continue
+        for _, b in stmts(l["木"]):
+            for d in T.dan(b):
+                if d["起点"][0] != "差分" or not isinstance(d["起点"][1], list): continue
+                taishou = {x[2] for a in d["起点"][1] for x in leaf(a)}
+                if len(taishou) != 1: continue
+                x = taishou.pop()
+                gos = [y[2] for k, s, e in fields(d["終点"]) if k in "『〔" and s in (None, w["主体"])
+                       for i in e for y in leaf(i) if y[1] == "●"]
+                for go in gos:
+                    for yurusu, a, bb in hyo.get(go, []):
+                        for n1, n2, ookii, shiki in hi.get((w["主体"], w["断面"], x), []):
+                            if (n1, n2) == (a, bb): jissai = ookii
+                            elif (n1, n2) == (bb, a): jissai = {-v for v in ookii}    # 左右が逆の書き方
+                            else: continue
+                            if not yurusu & jissai:
+                                out.append(("向きが逆", go, f"{w['主体']} {w['断面']}: 帳簿は {x} を {go} と書き、記録票の比は {shiki}({n1},{n2})"))
+    return list(dict.fromkeys(out))
+
+
+def shoukai(prog, hyou, muki=()):
     """第三者が記録票(Layer1)を帳簿と引き合わせる。値そのものの正しさは見ない。
 
     記録票は時間数学上の存在ではなく、実装・文書・ログ側の形式(doc2:699)。
-    見るのは三つだけ: その断面があるか、その名前を観測しているか、書かれた計算が成り立つか。"""
+    見るのは三つだけ: その断面があるか、その名前を観測しているか、書かれた計算が成り立つか。
+    muki(対応表の行)を渡したときだけ、帳簿の語と 比 の向きも引き合わせる。"""
     out = []
     dan = {}                                   # (主体, 断面) → その断面で観測した名前
     for l in prog:
@@ -500,7 +547,7 @@ def shoukai(prog, hyou):
                 if not atta:
                     out.append(("訳せていない", ryou,
                                 f"{w['主体']} {w['断面']}: {nm} を {ryou} へ訳したと書いたが、記録票に値が無い"))
-    return out
+    return out + (muki_awase(prog, hyou, muki) if muki else [])
 
 
 if __name__ == "__main__":
