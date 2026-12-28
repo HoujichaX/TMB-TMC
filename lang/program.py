@@ -22,7 +22,7 @@ import parse_tmb as T
 NAISOU = {"判断", "目的", "目標", "問題", "影響評価", "採用", "事後検証"}
 # 主体から主体へ外在化される語。_{S→T} で差出人と宛先を持つ
 KISOKU = ["R1要求から実現", "R2未確定から確定", "R3判断から状態変化", "R4契約が禁じる導出",
-          "R5他主体の内側", "R6意味一致の確定", "R7同名から同一", "R8帳簿の外の主張", "R9観測の根拠なし", "R10過去の判断の書き換え", "R11経路の成立が未観測", "R12断面の不整合", "R13往復則", "R14辞書の食い違い", "R15展開が宣言と違う", "R16立てていない予測の照合"]
+          "R5他主体の内側", "R6意味一致の確定", "R7同名から同一", "R8帳簿の外の主張", "R9観測の根拠なし", "R10過去の判断の書き換え", "R11経路の成立が未観測", "R12断面の不整合", "R13往復則", "R14辞書の食い違い", "R15展開が宣言と違う"]
 
 
 # ── 読み込み ─────────────────────────────────────────────
@@ -144,23 +144,6 @@ def stmts(tree):
     return [(mark, x) for x in (b[1] if b[0] == "並列" else [b])]
 
 
-def bunkai(n):
-    """木の中の 《 》 を (候補の集合) で、≟ の左辺かどうかを分けて返す。(照合する側, それ以外)"""
-    hidari, hoka = [], []
-    def walk(x, shougou):
-        if isinstance(x, list):
-            for y in x: walk(y, shougou)
-            return
-        if not isinstance(x, tuple) or not x: return
-        if x[0] == "接続" and x[2] == "≟":
-            walk(x[1], True); walk(x[3], shougou); return
-        if x[0] == "場" and x[1] == "《":
-            (hidari if shougou else hoka).append({T._src(e) for e in x[2]})
-        for y in x: walk(y, shougou)
-    walk(n, False)
-    return hidari, hoka
-
-
 # ── 検査 ─────────────────────────────────────────────────
 def check(prog, off=()):
     """off に規則の番号(R1 など)を入れると、その規則を外す(ガード試験用)。"""
@@ -180,7 +163,6 @@ def check(prog, off=()):
     hanrei = {}                          # (主体, 判断, 選択, 断面) → 最初に書かれた条件
     keiro = {}                           # 主体ごとに、成立を認めた経路。最初の見出しの経路は宣言で与える
     mita, tatta, kieta = {}, {}, {}      # 主体ごとに: 観測した項 / 根拠を得て立った項 / ○になった名前
-    yosoku = {}                          # 主体ごとに: 前の行までに書いた 《 》
 
     for line in prog:
         w = line["枠"]
@@ -199,14 +181,6 @@ def check(prog, off=()):
         if w["経路"] not in kr:
             if any(z[1] == "●" and z[2] == w["経路"] for z in M + K): kr.add(w["経路"])
             else: ng("R11", line, f"{me} は経路 {w['経路']} の成立を観測していない。採用や要求だけでは観測に使えない(目的論 §11.4)")
-        # ≟ は立てた予測と記録の照合(08.txt:106)。左辺の候補は、前の行の一つの 《 》 に
-        # 揃っていること。一部だけの照合は原典にある(08.txt:157→165)。当否は判定しない
-        hidari, hoka = bunkai(line["木"])
-        Y = yosoku.setdefault(me, [])
-        for h in hidari:
-            if not any(h <= y for y in Y):
-                ng("R16", line, f"《{' '.join(sorted(h))}》 は、{me} の帳簿で前に立てた予測に無い。照合するのは立てた予測(08.txt:106)")
-        Y += hoka
         for mark, b in stmts(line["木"]):
             if b[0] == "非導出": continue
             for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):

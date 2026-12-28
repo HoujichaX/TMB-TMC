@@ -31,28 +31,26 @@ onaji("作例は通る", kekka(), NASHI)
 t("突合の食い違い無し", G.totsugou(G.load(SRC)) == [])
 
 # 拾う
-for nm, s in (("予測の重みを後で書き換える", swap(P2, "《●下降[0.9]》 ≟")),
-              ("立てていない候補を照合する", swap(P2, "《●横ばい[0.6]》 ≟")),
-              ("二つの予測の候補を混ぜる", swap("《●上昇[0.5] ●下降[0.5]》 ≟", "《●上昇[0.6] ●下降[0.5]》 ≟")),
-              ("予測を立てた行が無い", swap(" ⟹ 《●上昇[0.6] ●下降[0.4]》", " ⟹ 《◫値動き》"))):
-    onaji(nm, kekka(s)[0], {"R16"})
-    onaji(nm + "(R16 を外すと消える)", kekka(s, off=("R16",))[0], set())
-onaji("候補の一部だけの照合は通る", kekka(swap(P2, "《●上昇[0.6]》 ≟"))[0], set())
 onaji("観測していない結果と照合する", kekka(swap("≟ 〔●下降 ∎〕", "≟ 〔●横ばい ∎〕"))[0], {"R9"})
 onaji("数値を帳簿に書く", kekka(swap("③ 『●架空株』_A", "③ 『●架空株 ●1000』_A"))[0], {"R13"})
-onaji("予測が 1.0", kekka(swap("⟹ 《●上昇[0.6] ●下降[0.4]》", "⟹ 《●上昇[1.0]》", swap(P2, "《●上昇[1.0]》 ≟")))[2], {"check_hitsubushi"})
+onaji("予測が 1.0", kekka(swap("⟹ 《●上昇[0.6] ●下降[0.4]》", "⟹ 《●上昇[1.0]》"))[2], {"check_hitsubushi"})
 onaji("翻訳した値が記録票に無い", kekka(hyou=[h for h in HYOU if not h[1].startswith("値\tτA4\t架空株.値")])[1], {"訳せていない", "値と計算が違う"})
 onaji("比に使った値が違う", kekka(hyou=[(m, l.replace("比\tτA2\t1150>1000", "比\tτA2\t1150>900")) for m, l in HYOU])[1], {"値と計算が違う"})
 
 # 拾わない(rounds/07.md の「解析は通るが見ていない」。見るようにしたら、ここを直す)
+onaji("予測を後で書き換えても通る", kekka(swap(P2, "《●下降[0.9]》 ≟")), NASHI)
 onaji("評価の語は何でも通る", kekka(swap("＊荒い", "＊穏やか")), NASHI)
 onaji("差の向きが比と逆でも通る", kekka(SRC.split("\n(A, R1, τA3)")[0].replace("→ 『●上昇』_A", "→ 『●下降』_A").replace("〔●上昇 ∎〕 ⇒ M_A(○上昇|τA2)", "〔●下降 ∎〕 ⇒ M_A(○下降|τA2)").replace("M_A(○上昇|τA2)』", "M_A(○下降|τA2)』"),
                                  [h for h in HYOU if h[1].split("\t")[1] in ("τA1", "τA2")]), NASHI)
 onaji("前の断面の値を揃えて書き換えても通る", kekka(hyou=[(m, l.replace("1000", "1100")) for m, l in HYOU]), NASHI)
 onaji("日本語の単位は翻訳の照合に掛からない", kekka(swap("値[JPY]", "値[円]"), hyou=[h for h in HYOU if not h[1].startswith("値\tτA1\t")]), NASHI)
 
+# 時刻は、見出しの断面名と記録票の値としては書ける
+onaji("断面名が時刻", kekka(swap("(A, R1, τA4)", "(A, R1, 10:00)"), [(m, l.replace("τA4", "10:00")) for m, l in HYOU]), NASHI)
+onaji("記録票の値が時刻", kekka(hyou=HYOU + [("A", "値\tτA4\t架空株.時刻\t10:00\t時刻\tR1")]), NASHI)
+
 # 書けない(解析できない)
-for s in ("●架空株 ⤴", "●架空株 ⤵", "③ 『●架空株|10:00』"):
+for s in ("●架空株 ⤴", "●架空株 ⤵", "●架空株|10:00"):
     try: T.parse(s); t("解析できない " + s, False, "解析できた")
     except T.Fail: t("解析できない " + s, True)
 
