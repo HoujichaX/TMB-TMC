@@ -551,10 +551,36 @@ def shoukai(prog, hyou, muki=()):
     return out + (muki_awase(prog, hyou, muki) if muki else [])
 
 
+TSUKAIKATA = "使い方: python3 lang/program.py 帳簿.tmb … [主体=記録票.l1 …] [対応表.tsv …]"
+
+def hikisuu(args):
+    """引数を拡張子で分ける。(帳簿のパス, [(主体, 記録票のパス)], 対応表のパス)。
+
+    記録票の中に持ち主は書かれていないので、引数で言う。推測しない。"""
+    tmb, l1, tsv = [], [], []
+    def yameru(why):
+        print(why + "\n" + TSUKAIKATA, file=sys.stderr); sys.exit(2)
+    for a in args:
+        if a.endswith(".tmb"): tmb.append(a)
+        elif a.endswith(".tsv"): tsv.append(a)
+        elif a.endswith(".l1"):
+            me, eq, f = a.partition("=")
+            if not (eq and me.strip() and f): yameru(f"記録票の持ち主が分からない: {a} (主体=ファイル.l1 と書く)")
+            l1.append((me.strip(), f))
+        else: yameru(f"拡張子が分からない: {a} (.tmb / .l1 / .tsv)")
+    if tsv and not l1: yameru("対応表は記録票と一緒に渡す(照合する記録が無い)")
+    return tmb, l1, tsv
+
+
 if __name__ == "__main__":
-    pr = load("\n".join(open(f, encoding="utf-8").read() for f in sys.argv[1:]))
+    tmb, l1, tsv = hikisuu(sys.argv[1:])
+    yomu = lambda f: open(f, encoding="utf-8").read()
+    pr = load("\n".join(yomu(f) for f in tmb))
     e = check(pr); t = totsugou(pr)
-    print(f"{len(pr)}式 / 違反 {len(e)} / 突合の食い違い {len(t)}")
-    for r, ln, s, m in e: print(f"  {r} {ln}行 {s}\n     {m}")
+    hyou = [(me, z) for me, f in l1 for z in yomu(f).split("\n") if z]
+    s = shoukai(pr, hyou, [z for f in tsv for z in yomu(f).split("\n")]) if l1 else []
+    print(f"{len(pr)}式 / 違反 {len(e)} / 突合の食い違い {len(t)}" + (f" / 照合の食い違い {len(s)}" if l1 else ""))
+    for r, ln, bun, m in e: print(f"  {r} {ln}行 {bun}\n     {m}")
     for k, _, m in t: print(f"  突合 [{k}] {m}")
+    for k, _, m in s: print(f"  照合 [{k}] {m}")
     sys.exit(bool(e))

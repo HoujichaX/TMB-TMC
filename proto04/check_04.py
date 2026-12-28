@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """試作04(架空の株の状況を書く)。通ること、誤りが拾われること、拾わないことを確かめる。"""
-import os, sys
+import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + "/../lang")
 import parse_tmb as T, program as G
 
@@ -128,7 +128,8 @@ onaji("他主体の添字の場は見ない", ato(SA + " → 『●上昇』_B")
 onaji("《 》 の語は見ない", ato(SA + " → 《●上昇》_A"), [])
 onaji("P『 』 の語は黙って通る", ato(SA + " → P『●上昇』_A"), [])
 onaji("括弧なしの語は黙って通る", ato(SA + " → ●上昇"), [])
-onaji("▽ の二項の対象が違えば見ない", ato("▽^{(A,R1,τA3)}(●架空株|τA3, ●別株|τA2) → 『●上昇』_A"), [])
+BETSU = HYOU + [("A", "比\tτA3\t900<1150\t別株.値,別株.前")]   # 両方の対象に「上昇」と逆の比を置く
+onaji("▽ の二項の対象が違えば見ない", [x for x in ato("▽^{(A,R1,τA3)}(●架空株|τA3, ●別株|τA2) → 『●上昇』_A", BETSU) if x[0] == "向きが逆"], [])
 # 比 は主体ごと。B の「架空株」の比は A の語に使わず、A の比は B の語に使わない
 B_HI = [("B", l.replace("900<1150", "1150>900")) for _, l in HYOU if l.startswith("比\tτA3")]
 onaji("別の主体の 比 は使わない", [x for x in muki(hyou=HYOU + B_HI) if x[0] == "向きが逆"], [])
@@ -136,6 +137,38 @@ onaji("自分の 比 が無ければ、他の主体の 比 があっても黙っ
       [x for x in muki(GYAKU, NASHI_HI + [("B", l) for _, l in HYOU if l.startswith("比\tτA3")]) if x[0] == "向きが逆"], [])
 MAZE = hi("架空株.値,架空株.前", "架空株.値,別株.前")
 onaji("二つの名前の対象が違う 比 は使わない", [x for x in muki(GYAKU, MAZE) if x[0] == "向きが逆"], [])
+
+# コマンドから帳簿・記録票・対応表を渡す(rounds/12.md)
+TMB, L1, TSV = HERE + "/kabu.tmb", HERE + "/kabu.l1", HERE + "/../jisho/muki.tsv"
+def cli(*a):
+    r = subprocess.run([sys.executable, HERE + "/../lang/program.py", *a], capture_output=True, text=True,
+                       env=dict(os.environ, PYTHONIOENCODING="utf-8"), encoding="utf-8")
+    return r.returncode, r.stdout, r.stderr
+with tempfile.TemporaryDirectory() as W:
+    def kaku(nm, s):
+        open(f"{W}/{nm}", "w", encoding="utf-8").write(s); return f"{W}/{nm}"
+    N = len(G.load(SRC))
+    onaji("帳簿だけの出力は前と同じ", cli(TMB), (0, f"{N}式 / 違反 0 / 突合の食い違い 0\n", ""))
+    onaji("記録票と表を渡すと照合の数が出る", cli(TMB, "A=" + L1, TSV), (0, f"{N}式 / 違反 0 / 突合の食い違い 0 / 照合の食い違い 0\n", ""))
+    onaji("引数の順は問わない", cli(TSV, "A=" + L1, TMB), cli(TMB, "A=" + L1, TSV))
+    G_TMB = kaku("gyaku.tmb", GYAKU)
+    rc, out, err = cli(G_TMB, "A=" + L1, TSV)
+    t("照合の食い違いは表示し、終了コードに入れない", rc == 0 and "照合の食い違い 1\n  照合 [向きが逆]" in out and not err, (rc, out, err))
+    rc, out, err = cli(G_TMB, "A=" + L1)
+    t("表が無ければ向きは出ない", rc == 0 and "照合の食い違い 0" in out, (rc, out, err))
+    rc, out, err = cli(kaku("ihan.tmb", swap("③ 『●架空株』_A", "③ 『●架空株 ●1000』_A")), "A=" + L1)
+    t("違反があれば終了コードは 1", rc == 1 and "違反 1" in out and "照合の食い違い 0" in out, (rc, out, err))
+    for nm, args, go in (("持ち主の無い記録票は止める", (TMB, L1), "持ち主が分からない"),
+                         ("主体が空なら止める", (TMB, "=" + L1), "持ち主が分からない"),
+                         ("知らない拡張子は止める", (TMB, W + "/x.txt"), "拡張子が分からない"),
+                         ("記録票の無い対応表は止める", (TMB, TSV), "記録票と一緒に渡す")):
+        rc, out, err = cli(*args)
+        t(nm, rc == 2 and not out and go in err and "使い方" in err, (rc, out, err))
+    # 主体が二人。記録票を二つ、それぞれの持ち主を付けて渡す
+    FUTARI = kaku("futari.tmb", "(A, R1, τA1):\n  ③ 『●a』_A\n(B, R2, τB1):\n  ③ 『●b』_B\n")
+    a1, b1 = kaku("a.l1", "値\tτA1\ta\t1\t-\tR1\n"), kaku("b.l1", "値\tτB1\tb\t2\t-\tR2\n")
+    onaji("記録票は複数渡せる", cli(FUTARI, "A=" + a1, "B=" + b1)[1], "2式 / 違反 0 / 突合の食い違い 0 / 照合の食い違い 0\n")
+    t("持ち主を取り違えると照合に出る", "照合の食い違い 2" in cli(FUTARI, "B=" + a1, "A=" + b1)[1])
 
 # 拾わない(rounds/07.md の「解析は通るが見ていない」。見るようにしたら、ここを直す)
 onaji("結果の後で、≟ の前の行に予測を書き足すと通る", kekka(swap("  " + P2, "  《●下降[0.9]》\n  《●下降[0.9]》 ≟")), NASHI)

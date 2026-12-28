@@ -25,8 +25,11 @@ novel/       状態エンジンの JS 移植とサウンドノベル
 ./run_tests.sh          # 全部の検査を順に
 python3 lang/program.py proto03/03a.tmb       # 一つのプログラムを検査する
 python3 lang/program.py jisho/kikai.tmb proto03/03a.tmb   # 辞書を差し込む
+python3 lang/program.py proto04/kabu.tmb A=proto04/kabu.l1 jisho/muki.tsv   # 記録票と対応表も照合する
 python3 lang/measure.py                        # 原典に対する文法の被覆率
 ```
+
+引数は拡張子で分ける。`.tmb` は帳簿・契約・辞書、`.l1` は記録票(`主体=ファイル.l1` の形で持ち主を言う。複数可)、`.tsv` は対応表(記録票と一緒に渡す)。ほかの拡張子は読まずに止まる。終了コードは違反があれば 1、引数の誤りは 2。突合と照合の食い違いは表示するだけで、終了コードに入れない。
 
 接続試験は `g++`(C++20)と `rustc` を使う。無ければその試験だけ落ちる。
 
