@@ -147,7 +147,6 @@ def stmts(tree):
 def hiraku(n):
     """fields() に加えて、P『…』(09.txt:135)は中の場を読む。R16 だけで使う。"""
     if n[0] == "場付き名前": return fields(n[2])
-    if n[0] == "主体添字" and n[1][0] == "場付き名前": return fields(("主体添字", n[1][2], n[2]))
     return fields(n)
 
 def shougou(n):
@@ -208,11 +207,12 @@ def check(prog, off=()):
                         ng("R16", line, f"{k}{' '.join(sorted(x))}{T.FIELD[k]} は、{me} の帳簿で前に立てた予測に無い。照合するのは立てた予測(08.txt:106)")
             # 予測と数えるのは、式に直接書いた 《 》 と、⟹ の先の 《 》『 』(08.txt:97,130-138)。
             # 報告の引数の中の 《 》 は他から届いた中身なので数えない
+            # ≟ を含む文からは一つも数えない(《x》 ＋ M ≟ 〔x〕 の 《x》 は照合する側にもなりうる)
+            if shougou(b): continue
             dans = T.dan(b)
             saki = [(d["終点"], "《『" if d["記号"] == "⟹" else "《") for d in dans]
             moto = [(d["起点"], "《") for d in dans] if dans else [(b, "《")]
             for item, kakko in moto + saki:
-                if item[0] == "接続" and item[2] == "≟": continue
                 tateta += [{T._src(e) for e in c} for k, s, c in hiraku(item) if k in kakko and s in (None, me)]
         Y += tateta
         for mark, b in stmts(line["木"]):
