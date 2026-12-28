@@ -45,8 +45,9 @@ onaji("差の向きが比と逆でも通る", kekka(SRC.split("\n(A, R1, τA3)")
 onaji("前の断面の値を揃えて書き換えても通る", kekka(hyou=[(m, l.replace("1000", "1100")) for m, l in HYOU]), NASHI)
 onaji("日本語の単位は翻訳の照合に掛からない", kekka(swap("値[JPY]", "値[円]"), hyou=[h for h in HYOU if not h[1].startswith("値\tτA1\t")]), NASHI)
 
-# 時刻は、見出しの断面名と記録票の値としては書ける
-onaji("断面名が時刻", kekka(swap("(A, R1, τA4)", "(A, R1, 10:00)"), [(m, l.replace("τA4", "10:00")) for m, l in HYOU]), NASHI)
+# 時刻。10時00分 は断面名として本文でも使える。10:00 は記録票には書ける(式の中は下の「書けない」)
+onaji("断面名が時刻", kekka(SRC.replace("τA4", "10時00分"), [(m, l.replace("τA4", "10時00分")) for m, l in HYOU]), NASHI)
+t("見出しには 10:00 も書ける", G.load("(A, R1, 10:00):\n  ③ 『●架空株』_A")[0]["枠"]["断面"] == "10:00")
 onaji("記録票の値が時刻", kekka(hyou=HYOU + [("A", "値\tτA4\t架空株.時刻\t10:00\t時刻\tR1")]), NASHI)
 
 # 書けない(解析できない)
