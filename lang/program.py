@@ -482,6 +482,8 @@ def shoukai(prog, hyou):
             if not m: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
             try: x, y = float(m[1]), float(m[3])
             except ValueError: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
+            if KAZU.fullmatch(m[1].strip()) and KAZU.fullmatch(m[3].strip()):     # 大小も丸めずに比べる
+                x, y = Decimal(m[1].strip()), Decimal(m[3].strip())
             if not {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y, "=": x == y}[m[2]]:
                 out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
             atai = {z[2]: z[3] for z in atai_gyou.get((me, c[1]), []) if len(z) > 2}
