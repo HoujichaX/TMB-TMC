@@ -117,6 +117,29 @@ for ryou, go in KUMI_ALL.items():
 onaji("二つの断面で単位が違うと出る", kekka(hyou=kaeru("9:00", "出来高", tani="千株")), shougou("単位が違う"))
 onaji("単位が違う時は 比 に逃げない", mukidake(SRC, kaeru("9:00", "終値", tani="USD") + [("A", "比\t9:10\t1<2\t架空株.終値,架空株.前終値")]), {"単位が違う"})
 
+onaji("単位が違う時は、逆の語でも向きは言わない",
+      mukidake(kae("9:10", "『●上昇 ●", "『●下降 ●"), kaeru("9:00", "終値", tani="USD")), {"単位が違う"})
+
+# 値 は主体ごと・対象ごと。9:10 の語は A の「架空株」のもの(上昇が正しい)
+def yoso(me="A", taishou="架空株"):
+    """9:00 と 9:10 の終値を下降の向きにした、別の持ち主か別の対象の行。"""
+    return [(me, f"値\t{t}\t{taishou}.終値\t{v}\t円\tR1") for t, v in (("9:00", 2000), ("9:10", 1000))]
+NAI = [(m, z) for m, z in HYOU if not z.startswith((gyou("9:00", "終値"), gyou("9:10", "終値")))]
+GYAKU = kae("9:10", "『●上昇 ●", "『●下降 ●")
+def koko(src, hyou):
+    """9:10 の行の指摘だけ。他の断面の指摘が混ざると、見落としに気づけない。"""
+    return {x[0] for x in G.muki_awase(G.load(src), hyou, MUKI) if x[2].startswith("A 9:10:")}
+for nm, betsu in (("主体", yoso(me="B")), ("対象", yoso(taishou="別株"))):
+    for ichi, hyou in (("後", HYOU + betsu), ("前", betsu + HYOU)):
+        onaji(f"別の{nm}の 値 は使わない(記録の{ichi})", koko(SRC, hyou), set())
+        onaji(f"別の{nm}の 値 があっても、自分の 値 で逆は出る(記録の{ichi})", koko(GYAKU, hyou), {"向きが逆"})
+    onaji(f"自分の 値 が無ければ、別の{nm}の 値 があっても黙って通す", koko(SRC, NAI + betsu), set())
+
+# 値 で比べた量の 比 は読まないが、別の量の 比 は読む(終値 は 値 で上昇、値,前 の 比 は下降)
+BETSURYOU = HYOU + [("A", "比\t9:10\t900<1000\t架空株.値,架空株.前")]
+onaji("終値を 値 で比べても、別の量の 比 は読む", mukidake(SRC, BETSURYOU), {"向きが逆"})
+onaji("値 で比べた量の 比 は読まない", mukidake(SRC, HYOU + [("A", "比\t9:10\t900<1000\t架空株.終値,架空株.前終値")]), set())
+
 # 長い区間。13:10 の終値 1053 は 10:00 の 1055 より低く、13:00 の 1051 より高い
 def nagai(go): return tasu("13:10", f"▽^{{(A,R1,13:10)}}(●架空株|13:10, ●架空株|10:00) → 『●{go}』_A")
 TOCHUU = HYOU + [("A", "値\t13:10\t架空株.前終値\t1051\t円\tR1"), ("A", "比\t13:10\t1053>1051\t架空株.終値,架空株.前終値")]
@@ -141,6 +164,21 @@ onaji("知らせの本文は何でも通る", kekka(hyou=[(m, z.replace("架空�
 onaji("同じ断面に値が二行あると、前の行は黙って捨てる", kekka(hyou=[("A", "値\t9:10\t架空株.終値\t9999\t円\tR1")] + HYOU), NASHI)
 onaji("根拠なしに語だけ書くと出る", kekka(tasu("9:10", "『●陰線』_A")), ihan("R9"))
 onaji("区間内の向き(陽線・陰線)は、③ で書けば値と逆でも通る", kekka(tasu("9:10", "③ 『●陰線』_A")), NASHI)
+
+# ▽ の引数の書き方。前… の 比 を抜いたので、断面の無い引数は黙る(rounds/14.md)
+HIKI = "(●架空株|9:10, ●架空株|9:00)"
+def hiki(arg, go):
+    d = danmen("9:10"); assert HIKI in d
+    return mukidake(SRC.replace(d, d.replace(HIKI, arg).replace("『●上昇 ●縮小 ●増加』", f"『●{go}』")), HYOU)
+for arg in ("(●架空株|9:10, ●架空株)", "(●架空株, ●架空株|9:00)", "(●架空株, ●架空株)"):
+    onaji("断面の無い引数は、逆の語も黙って通る " + arg, hiki(arg, "下降"), set())
+IREKAE = "(●架空株|9:00, ●架空株|9:10)"
+onaji("(前, 後)の順で書くと、正しい語が逆と出る", hiki(IREKAE, "上昇"), {"向きが逆"})
+onaji("(前, 後)の順で書くと、逆の語が通る", hiki(IREKAE, "下降"), set())
+import decimal
+try: mukidake(SRC, kaeru("9:00", "終値", "1e9999999999999999999")); EXP = "落ちない"
+except decimal.InvalidOperation: EXP = "落ちる"
+onaji("値 の指数が極端だと例外で落ちる", EXP, "落ちる")
 
 # ── 書ける ──
 def nichime(s): return re.sub(r"(?<![\d.])(\d{1,2}):(\d\d)(?!\d)", r"2日目\1時\2分", s)
