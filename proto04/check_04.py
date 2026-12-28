@@ -88,7 +88,8 @@ onaji("比の左右を入れ替えて書いても通る", kekka(hyou=[(m, l.repl
 
 # 向きの語と 比 の引き合わせ(rounds/11.md)。対応表を渡したときだけ
 MUKI = open(HERE + "/../jisho/muki.tsv", encoding="utf-8").read().split("\n")
-def muki(src=SRC, hyou=HYOU, hyo=MUKI):
+HI_HYO = [z for z in MUKI if "," in z]        # 名前二つの行だけ。比 の経路を確かめる(値 の経路は下と試作05)
+def muki(src=SRC, hyou=HYOU, hyo=HI_HYO):
     return [(x[0], x[1]) for x in G.shoukai(G.load(src), hyou, hyo)]
 # τA3 の「下降」を、帳簿の辻褄が合うように全部「上昇」にする(予測の行は変えない)
 GYAKU = swap("〔●下降 ∎〕 ⇒ M_A(○下降|τA3)", "〔●上昇 ∎〕 ⇒ M_A(○上昇|τA3)",
@@ -116,6 +117,13 @@ onaji("別の対象の 比 は使わない", [x for x in muki(GYAKU, hi("架空�
 onaji("▽ を通さない語は見ない", muki(swap("▽^{(A,R1,τA3)}(●架空株|τA3, ●架空株|τA2) → 『●上昇』_A", "『●架空株』_A → 『●上昇』_A", GYAKU)), [])
 onaji("語は表が持つ。別の語でも同じに働く", muki(GYAKU.replace("『●上昇』_A", "『●増加』_A"), hyo=["増加\t>\t値,前"]), [("向きが逆", "増加")])
 onaji("読めない表の行は知らせる", [x[0] for x in muki(hyo=["上昇 > 値,前"])], ["読めない表"])
+
+# 全部の表。二つの断面に 値 がそろうので、比 でなく 値 で判定する(rounds/14.md)
+onaji("全部の表でも作例に指摘は無い", muki(hyo=MUKI), [])
+onaji("全部の表で、下降を上昇に書き換えると出る", muki(GYAKU, hyo=MUKI), [("向きが逆", "上昇")])
+onaji("比 の行が無くても 値 で出る", muki(GYAKU, NASHI_HI, MUKI), [("向きが逆", "上昇")])
+onaji("比 の行が無くても、上昇を下降にすれば 値 で出る",
+      muki(SRC.replace("→ 『●上昇』_A", "→ 『●下降』_A", 1), [h for h in HYOU if not h[1].startswith("比")], MUKI), [("向きが逆", "下降")])
 
 SA = "▽^{(A,R1,τA3)}(●架空株|τA3, ●架空株|τA2)"
 ATO = SA + " → 『●下降』_A"

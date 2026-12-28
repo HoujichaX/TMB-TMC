@@ -454,18 +454,25 @@ FUTOUGOU = {">": {1}, "<": {-1}, "=": {0}, ">=": {0, 1}, "<=": {-1, 0}}
 HIKAKU = re.compile(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)")
 
 def muki_awase(prog, hyou, muki):
-    """帳簿の語と 比 の不等号が逆でないかを引き合わせる。違反ではなく食い違い。
+    """帳簿の語と記録した向きが逆でないかを引き合わせる。違反ではなく食い違い。
 
-    muki は対応表の行「語 <TAB> 不等号 <TAB> 名前,名前」。語も名前も表が持つ(07.txt:94 用途ごとに違う)。
-    語がどの対象のものかは ▽(●X…, ●X…) → 『●語』 の形から取る。ほかの書き方の語は見ない。"""
-    out, hyo = [], {}                          # 語 → [(許す大小, 名前1, 名前2)]
+    muki は対応表の行「語 <TAB> 不等号 <TAB> 名前」か「… <TAB> 名前,名前」。語も名前も表が持つ(07.txt:94 用途ごとに違う)。
+    語がどの対象のものかは ▽(●X…, ●X…) → 『●語』 の形から取る。ほかの書き方の語は見ない。
+    名前一つ: ▽ が名指した二つの断面の 値 を比べる(第一項が後の断面。01.txt:129)。単位が違えば食い違い。
+    名前二つ: その断面の 比 の不等号を読む。同じ量(名前の一つ目)を 値 で比べられた時は読まない。"""
+    out, hyo, ne = [], {}, {}                  # 語 → [(許す大小, 名前1, 名前2)]、語 → [(許す大小, 名前)]
     for z in muki:
         if not z.strip() or z.startswith("#"): continue
         c = [x.strip() for x in z.split("\t")]
         na = [x.strip() for x in c[2].split(",")] if len(c) == 3 else []
-        if len(na) != 2 or na[0] == na[1] or c[1] not in FUTOUGOU:
+        if len(na) not in (1, 2) or not all(na) or len(set(na)) != len(na) or c[1] not in FUTOUGOU:
             out.append(("読めない表", z, f"対応表の行が読めない: {z}")); continue
-        hyo.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0], na[1]))
+        if len(na) == 1: ne.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0]))
+        else: hyo.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0], na[1]))
+    atai = {}                                  # (主体, 断面, 名前) → (値, 単位)。同じ行が二つなら後の行
+    for me, ln in hyou:
+        c = ln.split("\t")
+        if c[0] == "値" and len(c) > 3: atai[(me, c[1], c[2])] = (c[3].strip(), c[4].strip() if len(c) > 4 else "")
     hi = {}                                    # (主体, 断面, 対象) → [(名前1, 名前2, 大小, 式)]
     for me, ln in hyou:
         c = ln.split("\t")
@@ -483,10 +490,25 @@ def muki_awase(prog, hyou, muki):
                 taishou = {x[2] for a in d["起点"][1] for x in leaf(a)}
                 if len(taishou) != 1: continue
                 x = taishou.pop()
+                a2 = d["起点"][1]
+                futa = [t[2] for t in a2] if len(a2) == 2 and all(t[0] == "断面" for t in a2) else []
                 gos = [y[2] for k, s, e in fields(d["終点"]) if k in "『〔" and s in (None, w["主体"])
                        for i in e for y in leaf(i) if y[1] == "●"]
                 for go in gos:
+                    mita = set()               # 値 で比べた量
+                    for yurusu, ryou in (ne.get(go, []) if futa else []):
+                        (v, u), (v0, u0) = [atai.get((w["主体"], s, f"{x}.{ryou}"), ("", "")) for s in futa]
+                        if not (KAZU.fullmatch(v) and KAZU.fullmatch(v0)): continue
+                        mita.add(ryou)
+                        if u != u0:
+                            out.append(("単位が違う", f"{x}.{ryou}",
+                                        f"{w['主体']} {x}.{ryou}: {futa[1]} は {u0 or '単位なし'}、{futa[0]} は {u or '単位なし'}"))
+                            continue
+                        if (Decimal(v) > Decimal(v0)) - (Decimal(v) < Decimal(v0)) not in yurusu:
+                            out.append(("向きが逆", go, f"{w['主体']} {w['断面']}: 帳簿は {x} を {go} と書き、"
+                                        f"記録票の {ryou} は {futa[1]} の {v0} から {futa[0]} の {v}"))
                     for yurusu, a, bb in hyo.get(go, []):
+                        if a in mita: continue
                         for n1, n2, ookii, shiki in hi.get((w["主体"], w["断面"], x), []):
                             if (n1, n2) == (a, bb): jissai = ookii
                             elif (n1, n2) == (bb, a): jissai = {-v for v in ookii}    # 左右が逆の書き方
@@ -501,7 +523,7 @@ def shoukai(prog, hyou, muki=()):
 
     記録票は時間数学上の存在ではなく、実装・文書・ログ側の形式(doc2:699)。
     見るのは三つだけ: その断面があるか、その名前を観測しているか、書かれた計算が成り立つか。
-    muki(対応表の行)を渡したときだけ、帳簿の語と 比 の向きも引き合わせる。"""
+    muki(対応表の行)を渡したときだけ、帳簿の語と記録の向きも引き合わせる(muki_awase)。"""
     out = []
     dan = {}                                   # (主体, 断面) → その断面で観測した名前
     for l in prog:

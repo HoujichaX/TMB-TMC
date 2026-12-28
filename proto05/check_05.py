@@ -85,26 +85,53 @@ for t in re.findall(r"^\(A, R1, ([\d:]+)\):", SRC, re.M):
                 if shoku(kae(t, go, go.replace("●" + w, "●" + betsu))) != {"向きが逆"}: nogashi.append((t, w, betsu))
 onaji("帳簿の語を一つずつ替えると全部出る", (kazu > 0, nogashi), (True, []))
 
-# 作例に出ない向きもあるので、記録票の側を >, <, = に作り替えて、対応表の行を一つずつ当てる
-for (a, b), go in KUMI.items():
-    t = "15:00" if b == "寄値" else "9:10"
-    mae, ima = next((g, w) for g in re.findall(r"→ 『(.*)』_A", danmen(t)) for w in go if "●" + w in g)
-    x = next(int(z.split("\t")[3]) for _, z in HYOU if z.startswith(f"値\t{t}\t架空株.{a}\t"))
+# 作例に出ない向きもあるので、二つの断面の数を >, <, = に作り替えて、対応表の行を一つずつ当てる
+def gyou(t, ryou): return f"値\t{t}\t架空株.{ryou}\t"
+def atai(t, ryou): return next(z.split("\t")[3] for _, z in HYOU if z.startswith(gyou(t, ryou)))
+def kaeru(t, ryou, v=None, tani=None):
+    """断面 t の 値 の行の数か単位を替えた記録票。"""
+    out = []
+    for m, z in HYOU:
+        if z.startswith(gyou(t, ryou)):
+            c = z.split("\t"); c[3], c[4] = v or c[3], tani or c[4]; z = "\t".join(c)
+        out.append((m, z))
+    return out
+def mukidake(src, hyou): return {x[0] for x in G.muki_awase(G.load(src), hyou, MUKI)}
+MOTO = re.search(r"→ 『(.*)』_A", danmen("9:10"))[1]
+def kotae(hyou, ryou, go):
+    """9:10 の語を go の一つずつに替えて、照合の種類を返す。"""
+    ima = next(w for w in KUMI_ALL[ryou] if "●" + w in MOTO)
+    return {w: mukidake(kae("9:10", MOTO, MOTO.replace("●" + ima, "●" + w)), hyou) for w in go}
+KUMI_ALL = {a: go for (a, b), go in KUMI.items() if b != "寄値"}
+for ryou, go in KUMI_ALL.items():
+    x = int(atai("9:10", ryou))
     for fugou, sa, tadashii in ((">", -1, go[0]), ("<", 1, go[1]), ("=", 0, go[2])):
-        hyou = []
-        for m, z in HYOU:
-            if z.startswith(f"値\t{t}\t架空株.{b}\t"): z = "\t".join(z.split("\t")[:3] + [str(x + sa)] + z.split("\t")[4:])
-            elif z.startswith(f"比\t{t}\t") and z.endswith(f"架空株.{a},架空株.{b}"): z = f"比\t{t}\t{x}{fugou}{x + sa}\t架空株.{a},架空株.{b}"
-            hyou.append((m, z))
-        got = {w: shoku(kae(t, mae, mae.replace("●" + ima, "●" + w)), hyou) for w in go}
-        onaji(f"{a}{fugou}{b} で合う語は {tadashii} だけ", got, {w: set() if w == tadashii else {"向きが逆"} for w in go})
+        want = {w: set() if w == tadashii else {"向きが逆"} for w in go}
+        onaji(f"値: {ryou} が {fugou} なら {tadashii} だけ", kotae(kaeru("9:00", ryou, str(x + sa)), ryou, go), want)
+        # 前の断面の 値 が無い時は、その断面の 比(前…)を読む
+        hyou = [(m, z) for m, z in HYOU if not z.startswith(gyou("9:00", ryou))]
+        hyou.append(("A", f"比\t9:10\t{x}{fugou}{x + sa}\t架空株.{ryou},架空株.前{ryou}"))
+        onaji(f"比: {ryou} が {fugou} なら {tadashii} だけ", kotae(hyou, ryou, go), want)
+
+# 単位
+onaji("二つの断面で単位が違うと出る", kekka(hyou=kaeru("9:00", "出来高", tani="千株")), shougou("単位が違う"))
+onaji("単位が違う時は 比 に逃げない", mukidake(SRC, kaeru("9:00", "終値", tani="USD") + [("A", "比\t9:10\t1<2\t架空株.終値,架空株.前終値")]), {"単位が違う"})
+
+# 長い区間。13:10 の終値 1053 は 10:00 の 1055 より低く、13:00 の 1051 より高い
+def nagai(go): return tasu("13:10", f"▽^{{(A,R1,13:10)}}(●架空株|13:10, ●架空株|10:00) → 『●{go}』_A")
+TOCHUU = HYOU + [("A", "値\t13:10\t架空株.前終値\t1051\t円\tR1"), ("A", "比\t13:10\t1053>1051\t架空株.終値,架空株.前終値")]
+onaji("長い区間は両端の 値 で読む", (atai("10:00", "終値"), atai("13:00", "終値"), atai("13:10", "終値")), ("1055", "1051", "1053"))
+onaji("途中の断面の 比 があっても、長い区間の正しい語は出ない", kekka(nagai("下降"), TOCHUU), NASHI)
+onaji("長い区間の逆の語は出る", kekka(nagai("上昇"), TOCHUU), shougou("向きが逆"))
+HASHI = [(m, z) for m, z in TOCHUU if not z.startswith(gyou("10:00", "終値"))]
+onaji("端の 値 が無く 比 があると、比 を読んで誤って出る(残る穴)", mukidake(nagai("下降"), HASHI), {"向きが逆"})
 
 # ── 見ないもの(rounds/13.md)。見るようにしたら、ここを直す ──
 TAKANE = hi("9:10", ("高値\t1012", "高値\t1001"), ("1012>1004\t", "1001<1004\t"), ("1012>1010\t", "1001<1010\t"))
 onaji("高値が始値より低くても、比 が正直なら通る(値幅は別に見ない)", kekka(hyou=TAKANE), NASHI)
 onaji("値幅が 高値−安値 と違っても通る", kekka(hyou=hi("9:00", ("値幅\t12", "値幅\t999"))), NASHI)
-onaji("前終値が前の断面の終値と違っても通る", kekka(hyou=hi("9:10", ("前終値\t1004", "前終値\t1001"), ("1010>1004\t架空株.終値,架空株.前終値", "1010>1001\t架空株.終値,架空株.前終値"))), NASHI)
-onaji("比 を書き忘れると向きは黙って通る", kekka(kae("9:10", "『●上昇 ●", "『●下降 ●"), [h for h in HYOU if not ("\t9:10\t" in h[1] and "架空株.前終値" in h[1] and h[1].startswith("比"))])[2] & {"向きが逆"}, set())
+onaji("片方の断面の 値 が無く 比 も無ければ、逆の語も黙って通る", mukidake(kae("9:10", "『●上昇 ●", "『●下降 ●"), [(m, z) for m, z in HYOU if not z.startswith(gyou("9:00", "終値"))]), set())
+onaji("経路が違う値どうしでも比べる", mukidake(SRC, [(m, z.replace("\tR1", "\tR2") if z.startswith(gyou("9:00", "終値")) else z) for m, z in HYOU]), set())
 onaji("当たった候補だけを引いて照合できる", kekka(kae("9:50", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟", "《●上昇[0.3]》 ≟")), NASHI)
 onaji("時刻を付けない予測は、後の断面の照合にも使える", kekka(tasu("15:00", "《●上昇[0.3] ●下降[0.6] ●横ばい[0.1]》 ≟ 〔●上昇 ∎〕")), NASHI)
 onaji("時刻の順は見ない", kekka(SRC.replace("9:10", "15:30"), [(m, z.replace("9:10", "15:30")) for m, z in HYOU]), NASHI)
@@ -114,10 +141,6 @@ onaji("知らせの本文は何でも通る", kekka(hyou=[(m, z.replace("架空�
 onaji("同じ断面に値が二行あると、前の行は黙って捨てる", kekka(hyou=[("A", "値\t9:10\t架空株.終値\t9999\t円\tR1")] + HYOU), NASHI)
 onaji("根拠なしに語だけ書くと出る", kekka(tasu("9:10", "『●陰線』_A")), ihan("R9"))
 onaji("区間内の向き(陽線・陰線)は、③ で書けば値と逆でも通る", kekka(tasu("9:10", "③ 『●陰線』_A")), NASHI)
-
-# 長い区間の差に、10分の語を使うと誤って出る(比 の 前終値 と当たる)
-NAGAI = "▽^{(A,R1,13:10)}(●架空株|13:10, ●架空株|10:00) → 『●下降』_A"
-onaji("長い区間の差に同じ語を使うと、正しくても『向きが逆』", kekka(tasu("13:10", NAGAI)), shougou("向きが逆"))
 
 # ── 書ける ──
 def nichime(s): return re.sub(r"(?<![\d.])(\d{1,2}):(\d\d)(?!\d)", r"2日目\1時\2分", s)
