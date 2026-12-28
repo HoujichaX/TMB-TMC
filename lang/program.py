@@ -11,7 +11,7 @@
 
 結果は二つに分ける。
   違反  根拠の無い確定
-  突合  帳簿どうしの食い違い。違反ではない(doc3:274)
+  突合  帳簿どうしの食い違い。違反ではない(doc3:272)
 
 検査しないこと: 語彙表に無い語の意味、値の正しさ、判断の良し悪し。
 """
@@ -593,10 +593,14 @@ def retsu_busoku(prog, hyou):
 
 if __name__ == "__main__":
     tmb, l1, tsv = hikisuu(sys.argv[1:])
-    yomu = lambda f: open(f, encoding="utf-8").read()
+    def yomu(f, enc="utf-8"):
+        try:
+            with open(f, encoding=enc) as h: return h.read()
+        except (OSError, UnicodeDecodeError) as x:     # 違反(終了コード 1)と区別する
+            print(f"ファイルが読めない: {f} ({type(x).__name__})", file=sys.stderr); sys.exit(2)
     pr = load("\n".join(yomu(f) for f in tmb))
     e = check(pr); t = totsugou(pr)
-    basho = [(me, z, f, n) for me, f in l1 for n, z in enumerate(yomu(f).split("\n"), 1) if z]
+    basho = [(me, z, f, n) for me, f in l1 for n, z in enumerate(yomu(f, "utf-8-sig").split("\n"), 1) if z]
     hyou = [(me, z) for me, z, _, _ in basho]
     i = retsu_busoku(pr, hyou)
     if i is not None:

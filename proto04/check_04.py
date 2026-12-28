@@ -169,6 +169,14 @@ with tempfile.TemporaryDirectory() as W:
         t("列の足りない記録票は行を言って止める: " + nm, rc == 2 and not out and "列が足りない" in err and "m.l1 2行" in err, (rc, out, err))
     rc, out, err = cli(TMB, "A=" + kaku("s.l1", "値\tτA1\t架空株.値\n"))
     t("照合が読まない列が無いだけなら止めない", rc == 0 and "照合の食い違い" in out and not err, (rc, out, err))
+    for nm, args in (("無い帳簿", (W + "/nai.tmb",)), ("無い記録票", (TMB, "A=" + W + "/nai.l1")), ("無い表", (TMB, "A=" + L1, W + "/nai.tsv"))):
+        rc, out, err = cli(*args)
+        t("読めないファイルは終了コード 2: " + nm, rc == 2 and not out and "ファイルが読めない" in err, (rc, out, err))
+    open(f"{W}/sjis.tmb", "wb").write("(A, R1, τA1):\n  ③ 『●架空株』_A\n".encode("cp932", "replace"))
+    rc, out, err = cli(W + "/sjis.tmb")
+    t("UTF-8 でないファイルは終了コード 2", rc == 2 and "ファイルが読めない" in err, (rc, out, err))
+    BOM = kaku("bom.l1", "\ufeff" + open(L1, encoding="utf-8").read())
+    onaji("BOM 付きの記録票は BOM 無しと同じ", cli(TMB, "A=" + BOM, TSV), cli(TMB, "A=" + L1, TSV))
     # 主体が二人。記録票を二つ、それぞれの持ち主を付けて渡す
     FUTARI = kaku("futari.tmb", "(A, R1, τA1):\n  ③ 『●a』_A\n(B, R2, τB1):\n  ③ 『●b』_B\n")
     a1, b1 = kaku("a.l1", "値\tτA1\ta\t1\t-\tR1\n"), kaku("b.l1", "値\tτB1\tb\t2\t-\tR2\n")
