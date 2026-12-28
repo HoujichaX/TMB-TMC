@@ -289,12 +289,17 @@ def yaku(n):
     def naka(x):                                  # 丸括弧はまとめるだけ。《 》『 』は外さない
         while x[0] == "括り": x = x[1]
         return x
+    def ryou(x, tani=False):                      # 単位の付いた量の名前。丸括弧の中の ; 並びは一つずつ
+        x = naka(x)
+        if x[0] == "並列": return [r for y in x[1] for r in ryou(y, tani)]
+        if x[0] == "重み": return ryou(x[1], True)
+        return [x[1]] if tani and x[0] == "名前" else []
     if n[0] == "遷移列" and n[2] == ["→"] and len(n[1]) == 2:
         a, b = map(naka, n[1])
-        if a[0] == "接続" and a[2] == "ゝ" and b[0] == "重み":
-            f, ryou = naka(a[1]), naka(b[1])
-            if f[0] == "作用" and f[2] == "￠" and ryou[0] == "名前":
-                return [(T._src(naka(f[1])), ryou[1])]
+        if a[0] == "接続" and a[2] == "ゝ":
+            f, rs = naka(a[1]), ryou(b)
+            if f[0] == "作用" and f[2] == "￠" and rs:
+                return [(T._src(naka(f[1])), r) for r in rs]
     return [y for x in n[1:] for y in yaku(x)]
 
 

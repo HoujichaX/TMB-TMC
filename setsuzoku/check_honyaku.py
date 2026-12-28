@@ -45,6 +45,14 @@ for s_ in ("○停止 ￠(Layer1) ゝ h → (時刻[s])","○停止 ￠(Layer1) 
     x=G.shoukai(pr,H); t("括弧つきでも値が無ければ分かる: "+s_,[z[:2] for z in x]==[("訳せていない","時刻")],x)
     x=G.shoukai(pr,H+[("A",H[0][1].split("\t")[0]+"\t"+next(l for l in pr if l["文"]==s_)["枠"]["断面"]+"\t停止.時刻\t1\ts\tR1")])
     t("括弧つきでも値があれば訳せている: "+s_,"訳せていない" not in [z[0] for z in x],x)
+# 丸括弧の中を ; で並べた形は、量を一つずつ照合する
+for s_ in ("○停止 ￠(Layer1) ゝ h → (時刻[s] ; 長さ[mm])","○停止 ￠(Layer1) ゝ h → (時刻 ; 長さ)[s]",
+           "○停止 ￠(Layer1) ゝ h → ((時刻[s]) ; (長さ[mm]))"):
+    pr=G.load(JISHO+L.replace("○停止 ￠(Layer1) ゝ h ⇒ 《◫h》_A",s_)); l=next(l for l in pr if l["文"]==s_)
+    atai=lambda ry: ("A","値\t"+l["枠"]["断面"]+"\t停止."+ry+"\t1\ts\tR1")
+    for motsu,nokori in (((),["時刻","長さ"]),(("時刻",),["長さ"]),(("長さ",),["時刻"]),(("時刻","長さ"),[])):
+        x=G.shoukai(pr,H+[atai(r) for r in motsu])
+        t(f"; で並べた量を一つずつ照合: {s_} 値={motsu}",[z[1] for z in x if z[0]=="訳せていない"]==nokori,x)
 # 辞書の守り。帳簿へ書く前に、host 側で止まる
 import subprocess
 r=subprocess.run([sys.executable,D+"/senban.py",W+"/x.tmb",f"{D}/../jisho/seikatsu.tmb"],

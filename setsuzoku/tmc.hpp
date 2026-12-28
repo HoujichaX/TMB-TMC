@@ -23,7 +23,7 @@ inline bool eisuuji(const S& s) {
         unsigned char c = s[i]; int m = c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4;
         wchar_t w = m == 1 ? c : c & (0x7F >> m);
         for (int j = 1; j < m; ++j) w = (w << 6) | (s.at(i + j) & 0x3F);
-        if (!std::isalnum(w, loc)) return false;
+        if (!std::isalnum(w, loc) && !(w >= 0x2080 && w <= 0x2089)) return false;   // ₀〜₉ は他の二言語と検査器が名前の字として読む
         i += m;
     }
     return !s.empty();
