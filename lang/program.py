@@ -16,6 +16,7 @@
 検査しないこと: 語彙表に無い語の意味、値の正しさ、判断の良し悪し。
 """
 import re, sys
+from itertools import chain
 import parse_tmb as T
 
 # 主体の内側にある語。他主体の帳簿からは、報告の中身としてしか書けない(doc2:139)
@@ -193,7 +194,7 @@ def check(prog, off=()):
         me = w["主体"]; M = mita.setdefault(me, []); K = tatta.setdefault(me, []); X = kieta.setdefault(me, set())
         kr = keiro.setdefault(me, {w["経路"]})
         if w["経路"] not in kr:
-            if any(z[1] == "●" and z[2] == w["経路"] for z in M + K): kr.add(w["経路"])
+            if any(z[1] == "●" and z[2] == w["経路"] for z in chain(M, K)): kr.add(w["経路"])
             else: ng("R11", line, f"{me} は経路 {w['経路']} の成立を観測していない。採用や要求だけでは観測に使えない(目的論 §11.4)")
         # R16 ≟ は立てた予測と記録の照合(08.txt:106)。左辺の場の候補は、前の行の一つの予測に
         # 揃っていること。一部だけの照合は原典にある(08.txt:157→165)。当否は判定しない
@@ -203,7 +204,7 @@ def check(prog, off=()):
             for h in shougou(b):
                 for k, s, c in hiraku(h):
                     x = {T._src(e) for e in c}
-                    if k in "《『" and s in (None, me) and not any(x <= y for y in Y):
+                    if k in "《『" and s in (None, me) and not any(x <= y for y in reversed(Y)):
                         ng("R16", line, f"{k}{' '.join(sorted(x))}{T.FIELD[k]} は、{me} の帳簿で前に立てた予測に無い。照合するのは立てた予測(08.txt:106)")
             # 予測と数えるのは、式に直接書いた 《 》 と、⟹ の先の 《 》『 』(08.txt:97,130-138)。
             # 報告の引数の中の 《 》 は他から届いた中身なので数えない
@@ -264,7 +265,7 @@ def check(prog, off=()):
                 for x in src:
                     if x[0] == "差分" and isinstance(x[1], list) and kaku + miru:
                         for a in [l for e in x[1] for l in leaf(e) if is_kaku(l)]:
-                            if not any(z[2] == a[2] for z in M + K):
+                            if not any(z[2] == a[2] for z in chain(M, K)):
                                 ng("R9", line, f"▽ の項 {a[1]}{a[2]} が {me} の帳簿に無い。言えるのは 《◫差》 まで(doc2:556)")
                 if not all(is_req(x) for x in src):
                     for l in kaku + [z for z in miru if z[2] not in moto]:
@@ -274,11 +275,11 @@ def check(prog, off=()):
                 kon = any(k == "『" and s in (None, me) and any(is_kaku(l) for e in c for l in leaf(e))
                           for x in src for k, s, c in fields(x))
                 if kon or any(k == "《" for x in src for k, _, _ in fields(x)) or any(
-                        any(z[2] == l[2] for z in M + K) for x in src for l in leaf(x)) or d["起点"][0] == "差分":
+                        any(z[2] == l[2] for z in chain(M, K)) for x in src for l in leaf(x)) or d["起点"][0] == "差分":
                     M += nokaku(end, me, "『") if mark != "①" else []
                 for l in kaku:
                     if kon: K.append(l)
-                    if l[1] == "○" and (d["記号"] == "→" or any(z[1] == "●" and z[2] == l[2] and len(z) < 4 for z in M + K)):
+                    if l[1] == "○" and (d["記号"] == "→" or any(z[1] == "●" and z[2] == l[2] and len(z) < 4 for z in chain(M, K))):
                         owari.append(l[2])
                 for a in leaf(d["起点"]):
                     # 引数まで書いて違うなら別の事象(停止の判断と、電源を切る判断)
@@ -292,13 +293,13 @@ def check(prog, off=()):
                     if mark == "③" and not dans: break       # 観測の行そのもの
                     for l in nokaku(n, me, "『〔"):
                         if base(l[2]) in NAISOU and subj(l[2]) == me: continue
-                        if not any(match(l, z) for z in M + K):
+                        if not any(match(l, z) for z in chain(M, K)):
                             ng("R9", line, f"{T._src(('位相項',)+l[1:3])} を観測していないのに、観測・記録した項として使った(01.txt:177)")
                 for n in items:
                     for l in leaf(n):
                         if not is_kaku(l): continue
                         uchi = subj(l[2]) == me and (base(l[2]) in NAISOU or l[1] == "○")   # 自分の内側・自分の履歴
-                        if not uchi and not any(z[2] == l[2] for z in M + K):
+                        if not uchi and not any(z[2] == l[2] for z in chain(M, K)):
                             ng("R9", line, f"{l[1]}{l[2]} の根拠が、{me} の帳簿に無い。観測していないなら 《 》 に置く")
                         if l[1] == "●" and l[0] != "後継項" and l[2] in X and l[2]:
                             ng("R7", line, f"○ になった {l[2]} を同名のまま ● とした。後継 ●{l[2]}′ を立てる(01.txt:160)")
@@ -455,6 +456,10 @@ def shoukai(prog, hyou):
             for d in ([x for z in T.dan(b) for x in (z["起点"], z["終点"])] or [b]):
                 dan[k] |= {x[2] for kk, s, c in fields(d) if kk in "『〔" and s in (None, w["主体"])
                            for e in c for x in leaf(e)}
+    atai_gyou = {}                             # (主体, 断面) → 値の行。行ごとに記録票を読み直さない
+    for me, z in hyou:
+        c = z.split("\t")
+        if c[0] == "値" and len(c) >= 2: atai_gyou.setdefault((me, c[1]), []).append(c)
     for me, ln in hyou:
         c = ln.split("\t")
         if (me, c[1]) not in dan:
@@ -470,7 +475,7 @@ def shoukai(prog, hyou):
             except ValueError: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
             if not {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y, "=": x == y}[m[2]]:
                 out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
-            atai = {z.split("\t")[2]: z.split("\t")[3] for s, z in hyou if s == me and z.startswith("値\t" + c[1] + "\t")}
+            atai = {z[2]: z[3] for z in atai_gyou.get((me, c[1]), []) if len(z) > 2}
             for nm, v in zip(c[3].split(","), (m[1], m[3])):
                 if atai.get(nm) != v:
                     out.append(("値と計算が違う", nm, f"{me} {c[1]}: {nm} は {atai.get(nm, '記録票に無い')} なのに {v} で計算している"))
@@ -480,8 +485,7 @@ def shoukai(prog, hyou):
         if not w or w["契約"]: continue
         for _, b in stmts(l["木"]):
             for nm, ryou in yaku(b):
-                atta = any(me == w["主体"] and z.split("\t")[:2] == ["値", w["断面"]]
-                           and z.split("\t")[2].split(".")[-1] == ryou for me, z in hyou)
+                atta = any(z[2].split(".")[-1] == ryou for z in atai_gyou.get((w["主体"], w["断面"]), []))
                 if not atta:
                     out.append(("訳せていない", ryou,
                                 f"{w['主体']} {w['断面']}: {nm} を {ryou} へ訳したと書いたが、記録票に値が無い"))

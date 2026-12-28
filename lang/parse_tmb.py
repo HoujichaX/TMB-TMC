@@ -59,6 +59,7 @@ SHURUI  = {"→": "位相遷移", "⇒": "誘発", "⟹": "時制写像"}
 FIELD   = {"《": "》", "『": "』", "〔": "〕"}
 SCOPE   = {"【": "】", "［": "］"}
 IDENT   = r"[0-9A-Za-z_\.〒Ͱ-Ͽ₀-₉぀-ヿ一-鿿]+"
+JIKOKU  = re.compile(r"[0-9]{1,2}:[0-9]{2}(?::[0-9]{2})?(?![:0-9A-Za-z_\.〒Ͱ-Ͽ₀-₉぀-ヿ一-鿿])")
 REL     = {"〒"}        # 主体リストを受け取れる構文(doc3:140)
 
 
@@ -120,6 +121,10 @@ def tokenize(s):
                 if k < 0: raise Fail("観測枠の波括弧が閉じていない", "^")
                 toks.append(("HAT", s[j+1:k])); i = k + 1; continue
             toks.append(("HAT", "")); i += 1; continue
+        # | の直後の時刻は一つの断面名(|10:00)。: はここ以外では読まない。=: は上で先に取る
+        m = JIKOKU.match(s, i) if s[:i].rstrip().endswith("|") else None
+        if m:
+            toks.append(("NAME", m.group())); i = m.end(); continue
         m = re.match(IDENT, s[i:])
         if m:
             nm = m.group(); i += len(nm)

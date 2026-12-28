@@ -74,13 +74,15 @@ onaji("差の向きが比と逆でも通る", kekka(SRC.split("\n(A, R1, τA3)")
 onaji("前の断面の値を揃えて書き換えても通る", kekka(hyou=[(m, l.replace("1000", "1100")) for m, l in HYOU]), NASHI)
 onaji("日本語の単位は翻訳の照合に掛からない", kekka(swap("値[JPY]", "値[円]"), hyou=[h for h in HYOU if not h[1].startswith("値\tτA1\t")]), NASHI)
 
-# 時刻。10時00分 は断面名として本文でも使える。10:00 は記録票には書ける(式の中は下の「書けない」)
+# 時刻。10時00分 も 10:00 も断面名として見出し・本文・記録票で使える
 onaji("断面名が時刻", kekka(SRC.replace("τA4", "10時00分"), [(m, l.replace("τA4", "10時00分")) for m, l in HYOU]), NASHI)
-t("見出しには 10:00 も書ける", G.load("(A, R1, 10:00):\n  ③ 『●架空株』_A")[0]["枠"]["断面"] == "10:00")
+JI = lambda s: s.replace("τA4", "10:00").replace("τA3", "9:30:15")
+onaji("断面名が 10:00(本文も)", kekka(JI(SRC), [(m, JI(l)) for m, l in HYOU]), NASHI)
+t("|10:00 は一つの断面名", T.parse("●架空株|10:00")[2] == ("断面", ("位相項", "●", "架空株"), "10:00"))
 onaji("記録票の値が時刻", kekka(hyou=HYOU + [("A", "値\tτA4\t架空株.時刻\t10:00\t時刻\tR1")]), NASHI)
 
 # 書けない(解析できない)
-for s in ("●架空株 ⤴", "●架空株 ⤵", "●架空株|10:00"):
+for s in ("●架空株 ⤴", "●架空株 ⤵", "●架空株|10：00", "●架空株|10:00x", "●架空株|10:", "●架空株|10 : 00", "●架空株 10:00", "●判断_A(x ∣ ◫, 10:00)"):
     try: T.parse(s); t("解析できない " + s, False, "解析できた")
     except T.Fail: t("解析できない " + s, True)
 
