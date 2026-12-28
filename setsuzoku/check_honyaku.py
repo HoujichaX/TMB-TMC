@@ -38,6 +38,13 @@ t("違反なし・照合も合う",not e and not sh,(e,sh))
 # 訳せたと書いたのに値が無い帳簿を作ると、照合が見つける
 pr=G.load(JISHO+L.replace("○停止 ￠(Layer1) ゝ h ⇒ 《◫h》_A","○停止 ￠(Layer1) ゝ h → 時刻[s]"))
 t("訳せていないのに訳したと書くと分かる",[x[0] for x in G.shoukai(pr,H)]==["訳せていない"],G.shoukai(pr,H))
+# 丸括弧でまとめて書いても、同じ照合が掛かる(値があれば通り、無ければ「訳せていない」)
+for s_ in ("○停止 ￠(Layer1) ゝ h → (時刻[s])","○停止 ￠(Layer1) ゝ h → (時刻)[s]",
+           "(○停止 ￠(Layer1) ゝ h) → 時刻[s]","(○停止 ￠(Layer1)) ゝ h → 時刻[s]"):
+    pr=G.load(JISHO+L.replace("○停止 ￠(Layer1) ゝ h ⇒ 《◫h》_A",s_)); assert s_ in [x["文"] for x in pr]
+    x=G.shoukai(pr,H); t("括弧つきでも値が無ければ分かる: "+s_,[z[:2] for z in x]==[("訳せていない","時刻")],x)
+    x=G.shoukai(pr,H+[("A",H[0][1].split("\t")[0]+"\t"+next(l for l in pr if l["文"]==s_)["枠"]["断面"]+"\t停止.時刻\t1\ts\tR1")])
+    t("括弧つきでも値があれば訳せている: "+s_,"訳せていない" not in [z[0] for z in x],x)
 # 辞書の守り。帳簿へ書く前に、host 側で止まる
 import subprocess
 r=subprocess.run([sys.executable,D+"/senban.py",W+"/x.tmb",f"{D}/../jisho/seikatsu.tmb"],

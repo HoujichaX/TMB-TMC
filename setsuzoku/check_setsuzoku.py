@@ -63,6 +63,15 @@ L,z,_=yaru("最後まで止まらない",kikai=["●稼働","●稼働"]); t("�
 L,z,_=yaru("命令の後、自分の経路が切れた",kikai=[None]); t("見えなければ 《◫中断》 のまま","『●中断』" not in L["A"] and siki(L["A"],"A")[-1]=="《◫中断》_A",siki(L["A"],"A")[-3:])
 L,z,_=yaru("Bの波形が来ない",mie={"R2":None}); t("材料が無ければ B は報告を作らない","●report" not in L["B"] and "●辞退_{B→A}" in L["B"])
 
+# B も、使わない受領を §4 の表の名前で残す。二重・宛先違い・環境判定を b.py に直接渡す
+p=W+"/b_uke.tmb"
+r=subprocess.run([sys.executable,D+"/b.py",p,"通常"],capture_output=True,text=True,encoding="utf-8",
+    input="".join(x+"\n" for x in ("@\tZ1\t報告\t●提案_{X→A}(点検)","@\tZ2\t環境判定\t●環境判定(Z2, 機構エラー)",
+                                   "@\tZ3\t報告\t●提案_{X→B}(点検)","@\tZ3\t報告\t●提案_{X→B}(点検)","▷\t作業窓の終わり")))
+s=open(p,encoding="utf-8").read(); gyou=[l.strip() for l in s.split("\n") if l.startswith("  ③")]
+t("B の受領の名前は §4 の表の形",gyou==["③ 『●宛先違いの受領(Z1)』_B","③ 『●環境判定(Z2, 機構エラー)』_B","③ 『●提案_{X→B}(点検)』_B","③ 『●重複受領(Z3)』_B"],(gyou,r.stderr[-300:]))
+e=G.check(G.load(s)); t("B の受領: 違反なし",not e,e)
+
 # 型の側: 未着と控えを、成否として読めないこと。対照として、正しい形は通ること
 def cpp(b):
     f=W+"/x.cpp"; open(f,"w").write('#include "'+D+'/tmc.hpp"\nusing namespace tmc; int main(){'+b+'}'); return sh("g++","-std=c++20","-fsyntax-only",f)

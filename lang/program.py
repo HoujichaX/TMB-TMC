@@ -286,11 +286,15 @@ def yaku(n):
     空復帰の形(⇒ 《◫先》)は訳せなかった記述なので、ここには入らない。"""
     if isinstance(n, list): return [y for x in n for y in yaku(x)]
     if not isinstance(n, tuple) or not n: return []
+    def naka(x):                                  # 丸括弧はまとめるだけ。《 》『 』は外さない
+        while x[0] == "括り": x = x[1]
+        return x
     if n[0] == "遷移列" and n[2] == ["→"] and len(n[1]) == 2:
-        a, b = n[1]
-        if (a[0] == "接続" and a[2] == "ゝ" and a[1][0] == "作用" and a[1][2] == "￠"
-                and b[0] == "重み" and b[1][0] == "名前"):
-            return [(T._src(a[1][1]), b[1][1])]
+        a, b = map(naka, n[1])
+        if a[0] == "接続" and a[2] == "ゝ" and b[0] == "重み":
+            f, ryou = naka(a[1]), naka(b[1])
+            if f[0] == "作用" and f[2] == "￠" and ryou[0] == "名前":
+                return [(T._src(naka(f[1])), ryou[1])]
     return [y for x in n[1:] for y in yaku(x)]
 
 
