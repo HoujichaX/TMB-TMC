@@ -164,6 +164,11 @@ with tempfile.TemporaryDirectory() as W:
                          ("記録票の無い対応表は止める", (TMB, TSV), "記録票と一緒に渡す")):
         rc, out, err = cli(*args)
         t(nm, rc == 2 and not out and go in err and "使い方" in err, (rc, out, err))
+    for nm, gyou in (("一列", "値"), ("値の行が二列", "値\tτA1"), ("比の行が三列", "比\tτA2\t1150>1000")):
+        rc, out, err = cli(TMB, "A=" + kaku("m.l1", "\n" + gyou + "\n"))
+        t("列の足りない記録票は行を言って止める: " + nm, rc == 2 and not out and "列が足りない" in err and "m.l1 2行" in err, (rc, out, err))
+    rc, out, err = cli(TMB, "A=" + kaku("s.l1", "値\tτA1\t架空株.値\n"))
+    t("照合が読まない列が無いだけなら止めない", rc == 0 and "照合の食い違い" in out and not err, (rc, out, err))
     # 主体が二人。記録票を二つ、それぞれの持ち主を付けて渡す
     FUTARI = kaku("futari.tmb", "(A, R1, τA1):\n  ③ 『●a』_A\n(B, R2, τB1):\n  ③ 『●b』_B\n")
     a1, b1 = kaku("a.l1", "値\tτA1\ta\t1\t-\tR1\n"), kaku("b.l1", "値\tτB1\tb\t2\t-\tR2\n")

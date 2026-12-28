@@ -572,12 +572,35 @@ def hikisuu(args):
     return tmb, l1, tsv
 
 
+def retsu_busoku(prog, hyou):
+    """列が足りなくて shoukai() が例外になる最初の行の位置を返す(無ければ None)。
+
+    短くても照合が読まない列なら止めない。shoukai() の読み方を変えたら、ここも合わせる。"""
+    aru = {(l["枠"]["主体"], l["枠"]["断面"]) for l in prog if l["枠"] and not l["枠"]["契約"]}
+    gyou = [(i, me, z.split("\t")) for i, (me, z) in enumerate(hyou)]
+    def keisan(c):                              # 比 の式が読めれば、四列目と値の四列目を読む
+        m = re.fullmatch(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)", c[2])
+        try: return bool(m) and None is not (float(m[1]), float(m[3]))
+        except ValueError: return False
+    yomu = {(me, c[1]) for _, me, c in gyou if c[0] == "比" and len(c) > 2 and (me, c[1]) in aru and keisan(c)}
+    for i, me, c in gyou:
+        if len(c) < 2: return i
+        if (me, c[1]) not in aru or c[0] not in ("値", "比"): continue
+        if len(c) < 3: return i
+        if len(c) < 4 and ((c[0] == "比" and keisan(c)) or (c[0] == "値" and (me, c[1]) in yomu)): return i
+    return None
+
+
 if __name__ == "__main__":
     tmb, l1, tsv = hikisuu(sys.argv[1:])
     yomu = lambda f: open(f, encoding="utf-8").read()
     pr = load("\n".join(yomu(f) for f in tmb))
     e = check(pr); t = totsugou(pr)
-    hyou = [(me, z) for me, f in l1 for z in yomu(f).split("\n") if z]
+    basho = [(me, z, f, n) for me, f in l1 for n, z in enumerate(yomu(f).split("\n"), 1) if z]
+    hyou = [(me, z) for me, z, _, _ in basho]
+    i = retsu_busoku(pr, hyou)
+    if i is not None:
+        print(f"記録票の列が足りない: {basho[i][2]} {basho[i][3]}行", file=sys.stderr); sys.exit(2)
     s = shoukai(pr, hyou, [z for f in tsv for z in yomu(f).split("\n")]) if l1 else []
     print(f"{len(pr)}式 / 違反 {len(e)} / 突合の食い違い {len(t)}" + (f" / 照合の食い違い {len(s)}" if l1 else ""))
     for r, ln, bun, m in e: print(f"  {r} {ln}行 {bun}\n     {m}")
