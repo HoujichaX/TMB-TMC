@@ -26,6 +26,7 @@ novel/       状態エンジンの JS 移植とサウンドノベル
 python3 lang/program.py proto03/03a.tmb       # 一つのプログラムを検査する
 python3 lang/program.py jisho/kikai.tmb proto03/03a.tmb   # 辞書を差し込む
 python3 lang/program.py proto04/kabu.tmb A=proto04/kabu.l1 jisho/muki.tsv   # 記録票と対応表も照合する
+python3 lang/program.py proto05/kabu.tmb A=proto05/kabu.l1 jisho/muki.tsv   # 一日を10分ごとに書いた架空の株(rounds/13.md)
 python3 lang/measure.py                        # 原典に対する文法の被覆率
 ```
 
