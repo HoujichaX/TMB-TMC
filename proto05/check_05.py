@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """試作05(架空の株の一日)。通ること、拾うこと、書けない・見ないことを確かめる(rounds/13.md)。"""
-import os, re, subprocess, sys
+import os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + "/../lang")
 import parse_tmb as T, program as G
 
@@ -173,8 +173,34 @@ def hiki(arg, go):
 for arg in ("(●架空株|9:10, ●架空株)", "(●架空株, ●架空株|9:00)", "(●架空株, ●架空株)"):
     onaji("断面の無い引数は、逆の語も黙って通る " + arg, hiki(arg, "下降"), set())
 IREKAE = "(●架空株|9:00, ●架空株|9:10)"
-onaji("(前, 後)の順で書くと、正しい語が逆と出る", hiki(IREKAE, "上昇"), {"向きが逆"})
-onaji("(前, 後)の順で書くと、逆の語が通る", hiki(IREKAE, "下降"), set())
+# 順が逆(rounds/15.md)。帳簿に断面が現れる順で見る
+onaji("(前, 後)の順は、正しい語でも「順が逆」だけ", hiki(IREKAE, "上昇"), {"順が逆"})
+onaji("(前, 後)の順は、逆の語でも「順が逆」だけ", hiki(IREKAE, "下降"), {"順が逆"})
+GYJ = kae("9:10", HIKI, IREKAE)
+onaji("順が逆は違反でも突合でもない", kekka(GYJ), shougou("順が逆"))
+onaji("対応表を渡さなければ出さない", {x[0] for x in G.shoukai(G.load(GYJ), HYOU)}, set())
+with tempfile.TemporaryDirectory() as tmp:
+    f = os.path.join(tmp, "g.tmb"); open(f, "w", encoding="utf-8").write(GYJ)
+    r2 = subprocess.run([sys.executable, HERE + "/../lang/program.py", f, "A=" + L1, TSV], capture_output=True,
+                        encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+onaji("順が逆は終了コードに入れない", (r2.returncode, r2.stdout.split("\n")[0].endswith("照合の食い違い 1")), (0, True))
+onaji("順が逆でも単位の違いは出る",           # 9:00 は一日の ▽ も使うので、9:10 の ▽ の指摘だけを見る
+      {x[0] for x in G.muki_awase(G.load(GYJ), kaeru("9:00", "終値", tani="USD"), MUKI) if "9:10" in x[2]},
+      {"順が逆", "単位が違う"})
+NO9 = [(m, z) for m, z in HYOU if not z.startswith(gyou("9:00", "終値"))]
+HIGYAKU = NO9 + [("A", "比\t9:10\t1010<1011\t架空株.終値,架空株.前終値")]
+onaji("比 の経路: 正しい順なら 比 と逆の語が出る", koko(SRC, HIGYAKU), {"向きが逆"})
+onaji("比 の経路: 順が逆なら 比 の向きも言わない", koko(GYJ, HIGYAKU), {"順が逆"})
+onaji("値 の行も 比 も無く ▽ だけでも、順は出る", mukidake(GYJ, []), {"順が逆"})
+onaji("表に無い語の ▽ には言わない", koko(GYJ.replace(IREKAE + " → 『●上昇 ●縮小 ●増加』", IREKAE + " → 『●観察』"), HYOU), set())
+onaji("同じ断面どうしは順が逆でない", "順が逆" in hiki("(●架空株|9:10, ●架空株|9:10)", "横ばい"), False)
+onaji("同じ断面の見出しを後でもう一度開いても、初めの位置で見る", mukidake(SRC + "\n(A, R1, 9:00):\n  ③ 『●架空株』_A\n", HYOU), set())
+onaji("別の主体の同じ名の断面が先にあっても混ざらない", mukidake("(B, R1, 9:10):\n  ③ 『●架空株』_B\n\n" + SRC, HYOU), set())
+MAE = "(●架空株|9:10, ●架空株|8:50)"
+onaji("帳簿に無い断面は順が分からないので黙る", hiki(MAE, "上昇"), set())
+onaji("その断面が別の主体にしか無くても黙る", mukidake(kae("9:10", HIKI, MAE) + "\n(B, R1, 8:50):\n  ③ 『●架空株』_B\n", HYOU), set())
+FURIKAERI = kae("9:10", HIKI, MAE) + "\n(A, R1, 8:50):\n  ③ 『●架空株』_A\n"
+onaji("後から過去の断面を書き足すと、時刻が正しくても順が逆と出る(残る穴)", mukidake(FURIKAERI, HYOU), {"順が逆"})
 import decimal
 try: mukidake(SRC, kaeru("9:00", "終値", "1e9999999999999999999")); EXP = "落ちない"
 except decimal.InvalidOperation: EXP = "落ちる"

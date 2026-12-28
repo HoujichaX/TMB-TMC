@@ -459,7 +459,9 @@ def muki_awase(prog, hyou, muki):
     muki は対応表の行「語 <TAB> 不等号 <TAB> 名前」か「… <TAB> 名前,名前」。語も名前も表が持つ(07.txt:94 用途ごとに違う)。
     語がどの対象のものかは ▽(●X…, ●X…) → 『●語』 の形から取る。ほかの書き方の語は見ない。
     名前一つ: ▽ が名指した二つの断面の 値 を比べる(第一項が後の断面。01.txt:129)。単位が違えば食い違い。
-    名前二つ: その断面の 比 の不等号を読む。同じ量(名前の一つ目)を 値 で比べられた時は読まない。"""
+    名前二つ: その断面の 比 の不等号を読む。同じ量(名前の一つ目)を 値 で比べられた時は読まない。
+    順が逆: ▽ の第二項の断面が、第一項より後に同じ主体の帳簿へ現れる。時刻の字面は比べない。
+    表にある語の ▽ だけに言い、その ▽ の向きは判定しない。帳簿に無い断面がある時は黙る。"""
     out, hyo, ne = [], {}, {}                  # 語 → [(許す大小, 名前1, 名前2)]、語 → [(許す大小, 名前)]
     for z in muki:
         if not z.strip() or z.startswith("#"): continue
@@ -469,6 +471,10 @@ def muki_awase(prog, hyou, muki):
             out.append(("読めない表", z, f"対応表の行が読めない: {z}")); continue
         if len(na) == 1: ne.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0]))
         else: hyo.setdefault(c[0], []).append((FUTOUGOU[c[1]], na[0], na[1]))
+    jun = {}                                   # (主体, 断面) → 帳簿に初めて現れた順(局所の順序)
+    for l in prog:
+        w = l["枠"]
+        if w and not w["契約"]: jun.setdefault((w["主体"], w["断面"]), len(jun))
     atai = {}                                  # (主体, 断面, 名前) → (値, 単位)。同じ行が二つなら後の行
     for me, ln in hyou:
         c = ln.split("\t")
@@ -494,6 +500,11 @@ def muki_awase(prog, hyou, muki):
                 futa = [t[2] for t in a2] if len(a2) == 2 and all(t[0] == "断面" for t in a2) else []
                 gos = [y[2] for k, s, e in fields(d["終点"]) if k in "『〔" and s in (None, w["主体"])
                        for i in e for y in leaf(i) if y[1] == "●"]
+                ichi = [jun.get((w["主体"], s)) for s in futa]
+                gyaku = len(ichi) == 2 and None not in ichi and ichi[1] > ichi[0]
+                if gyaku and any(go in ne or go in hyo for go in gos):
+                    out.append(("順が逆", x, f"{w['主体']} {w['断面']}: {x} の ▽ の第二項 {futa[1]} が、第一項 {futa[0]} より後に"
+                                "帳簿へ現れる。この ▽ の向きは見ていない"))
                 for go in gos:
                     mita = set()               # 値 で比べた量
                     for yurusu, ryou in (ne.get(go, []) if futa else []):
@@ -504,10 +515,11 @@ def muki_awase(prog, hyou, muki):
                             out.append(("単位が違う", f"{x}.{ryou}",
                                         f"{w['主体']} {x}.{ryou}: {futa[1]} は {u0 or '単位なし'}、{futa[0]} は {u or '単位なし'}"))
                             continue
+                        if gyaku: continue
                         if (Decimal(v) > Decimal(v0)) - (Decimal(v) < Decimal(v0)) not in yurusu:
                             out.append(("向きが逆", go, f"{w['主体']} {w['断面']}: 帳簿は {x} を {go} と書き、"
                                         f"記録票の {ryou} は {futa[1]} の {v0} から {futa[0]} の {v}"))
-                    for yurusu, a, bb in hyo.get(go, []):
+                    for yurusu, a, bb in ([] if gyaku else hyo.get(go, [])):
                         if a in mita: continue
                         for n1, n2, ookii, shiki in hi.get((w["主体"], w["断面"], x), []):
                             if (n1, n2) == (a, bb): jissai = ookii
