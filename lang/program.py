@@ -443,10 +443,33 @@ def totsugou(prog):
 
 KAZU = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
 def onaji_atai(a, b):
-    """記録票の値と 比 の値が同じか。字面が同じか、数として同じ(1150.0 と 1150)。
+    """記録票の値と 比・算 の値が同じか。字面が同じか、数として同じ(1150.0 と 1150)。
     Decimal は字面のとおりに持つので、桁の大きい値を丸めて同じにしない。"""
     if a == b: return True
     return bool(a is not None and KAZU.fullmatch(a) and KAZU.fullmatch(b)) and Decimal(a) == Decimal(b)
+
+
+# 算 の式。足し算と引き算だけを読む(持ち主の決定)。掛け算・割り算は読めないまま
+SUU = r"(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"
+SAN_SHIKI = re.compile(rf"\s*([+-]?{SUU})\s*=\s*([+-]?{SUU}(?:\s*[+-]\s*{SUU})*)\s*\Z")
+SAN_KOU = re.compile(rf"([+-]?)\s*({SUU})")
+
+def san_shiki(s):
+    """算 の式を (結果の値, [被演算子の値…], 計算が成り立つか) で返す。読めなければ None。
+
+    **第一項(左辺)が結果**で、右辺の項が被演算子。項の並びは名前の並びと位置で対応する。
+    比 は並べた項が全部 被演算子 だが、算 は位置に意味がある。引き算は順序が効くので
+    (500-300 ≠ 300-500)、項を入れ替えると別の式になる。
+    読むのは足し算と引き算だけ。右辺は二項以上(演算子が一つ以上)。
+    掛け算・割り算・括弧・名前の式・時刻の字面(9:30)は読まない。
+    被演算子として名前と突き合わせるのは、符号を除いた書かれたとおりの数(第一項だけ符号を含む)。"""
+    m = SAN_SHIKI.fullmatch(s)
+    if not m: return None
+    kou = SAN_KOU.findall(m[2])
+    if len(kou) < 2: return None
+    wa = Decimal(kou[0][0] + kou[0][1])
+    for fu, su in kou[1:]: wa += Decimal(su) if fu == "+" else -Decimal(su)
+    return (m[1].strip(), [kou[0][0] + kou[0][1]] + [su for _, su in kou[1:]], wa == Decimal(m[1].strip()))
 
 
 # 不等号が許す大小(第一項が 小 -1 / 同 0 / 大 1)。値は比べず、書かれた記号だけを読む
@@ -566,6 +589,11 @@ def shoukai(prog, hyou, muki=()):
 
     記録票は時間数学上の存在ではなく、実装・文書・ログ側の形式(doc2:699)。
     見るのは三つだけ: その断面があるか、その名前を観測しているか、書かれた計算が成り立つか。
+    行は三種。値(断面 名前 値 単位 経路)、比(断面 成り立った式 項の名前)、
+    算(断面 成り立った式 結果の名前,被演算子の名前…)。
+    算 は足し算と引き算だけを読み、**第一項だけが結果**(比 は並べた項が全部 被演算子)。
+    検算だけでなく、結果の名前も被演算子の名前も、同じ断面の 値 の行と突き合わせる。
+    TMB は計算しない。照合が検算するだけで、これは 比 の行で既に越えている境界(E／実装便宜、doc2:699)。
     muki(対応表の行)を渡したときだけ、帳簿の語と記録の向きも引き合わせる(muki_awase)。"""
     out = []
     dan = {}                                   # (主体, 断面) → その断面で観測した名前
@@ -582,6 +610,8 @@ def shoukai(prog, hyou, muki=()):
     for me, z in hyou:
         c = z.split("\t")
         if c[0] == "値" and len(c) >= 2: atai_gyou.setdefault((me, c[1]), []).append(c)
+    def atai_no(me, sec):                      # その断面の 値 の行。名前 → 値
+        return {z[2]: z[3] for z in atai_gyou.get((me, sec), []) if len(z) > 2}
     for me, ln in hyou:
         c = ln.split("\t")
         if (me, c[1]) not in dan:
@@ -599,10 +629,27 @@ def shoukai(prog, hyou, muki=()):
                 x, y = Decimal(m[1].strip()), Decimal(m[3].strip())
             if not {"<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y, "=": x == y}[m[2]]:
                 out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
-            atai = {z[2]: z[3] for z in atai_gyou.get((me, c[1]), []) if len(z) > 2}
+            atai = atai_no(me, c[1])
             for nm, v in zip(c[3].split(","), (m[1], m[3])):
                 if not onaji_atai(atai.get(nm), v):
                     out.append(("値と計算が違う", nm, f"{me} {c[1]}: {nm} は {atai.get(nm, '記録票に無い')} なのに {v} で計算している"))
+        elif c[0] == "算":
+            # 第一項が結果、残りが被演算子。名前は項と位置で対応する(引き算は順序が効く)
+            s = san_shiki(c[2])
+            if s is None: out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]}")); continue
+            kekka, hien, naritatsu = s
+            na = [x.strip() for x in c[3].split(",")]
+            if len(na) != len(hien) + 1 or not all(na):
+                out.append(("読めない計算", c[1], f"{me} {c[1]}: {c[2]} は項が {len(hien) + 1} 個だが、"
+                            f"名前は {c[3]}。第一項が結果、残りが被演算子"))
+                continue
+            if not naritatsu:
+                out.append(("計算が成り立たない", c[1], f"{me} {c[1]}: {c[2]}"))
+            atai = atai_no(me, c[1])
+            for i, (nm, v) in enumerate(zip(na, [kekka] + hien)):
+                if onaji_atai(atai.get(nm), v): continue
+                doko = "算の結果は" if i == 0 else "被演算子は"
+                out.append(("値と計算が違う", nm, f"{me} {c[1]}: {nm} は {atai.get(nm, '記録票に無い')} なのに、{doko} {v}"))
     # 翻訳の照合。成功と書いた行には、その量の値が記録票に要る(04.txt:102 部分写像)
     for l in prog:
         w = l["枠"]
@@ -643,16 +690,17 @@ def retsu_busoku(prog, hyou):
     短くても照合が読まない列なら止めない。shoukai() の読み方を変えたら、ここも合わせる。"""
     aru = {(l["枠"]["主体"], l["枠"]["断面"]) for l in prog if l["枠"] and not l["枠"]["契約"]}
     gyou = [(i, me, z.split("\t")) for i, (me, z) in enumerate(hyou)]
-    def keisan(c):                              # 比 の式が読めれば、四列目と値の四列目を読む
+    def keisan(c):                              # 比・算 の式が読めれば、四列目と値の四列目を読む
+        if c[0] == "算": return san_shiki(c[2]) is not None
         m = re.fullmatch(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)", c[2])
         try: return bool(m) and None is not (float(m[1]), float(m[3]))
         except ValueError: return False
-    yomu = {(me, c[1]) for _, me, c in gyou if c[0] == "比" and len(c) > 2 and (me, c[1]) in aru and keisan(c)}
+    yomu = {(me, c[1]) for _, me, c in gyou if c[0] in ("比", "算") and len(c) > 2 and (me, c[1]) in aru and keisan(c)}
     for i, me, c in gyou:
         if len(c) < 2: return i
-        if (me, c[1]) not in aru or c[0] not in ("値", "比"): continue
+        if (me, c[1]) not in aru or c[0] not in ("値", "比", "算"): continue
         if len(c) < 3: return i
-        if len(c) < 4 and ((c[0] == "比" and keisan(c)) or (c[0] == "値" and (me, c[1]) in yomu)): return i
+        if len(c) < 4 and ((c[0] in ("比", "算") and keisan(c)) or (c[0] == "値" and (me, c[1]) in yomu)): return i
     return None
 
 
