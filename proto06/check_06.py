@@ -150,6 +150,16 @@ onaji("算 は三項以上も読む", kekka("bubun", h=hi("bubun", (SAN, "200=50
       shougou("値と計算が違う"))                 # 式は成り立つ。300≠200 と 300≠100 の食い違いだけ
 onaji("追証の不足の算が合わない", kekka("oisho", h=hi("oisho", ("60000=300000-240000", "60000=300000-200000"))),
       (set(), {"発行記録なし"}, {"計算が成り立たない", "値と計算が違う"}, set()))
+onaji("算 は 値 の代わりにならない", kekka("bubun", h=[x for x in hyou("bubun") if not x[1].startswith("値\t9:30\t注文.残り")]),
+      shougou("訳せていない", "値と計算が違う"))
+# 符号は演算子。左辺と右辺の一つ目は符号ごと、二つ目以降は符号を落として 値 と突き合わせる
+FUGO = ("値\t9:30\t注文.差\t0\t株\tR1", "値\t9:30\t注文.正\t100\t株\tR1",
+        "算\t9:30\t0=-100+100\t注文.差,注文.負,注文.正")
+def fugo(*z):
+    return [(k, nm) for k, nm, _ in G.shoukai(G.load(src("bubun")), hyou("bubun") + [("A", x) for x in FUGO + z])]
+onaji("算 の一つ目の被演算子は符号ごと突き合わせる", fugo("値\t9:30\t注文.負\t100\t株\tR1"),
+      [("値と計算が違う", "注文.負")])
+onaji("符号どおりの値なら食い違わない(二つ目は +100 も 100 も同じ)", fugo("値\t9:30\t注文.負\t-100\t株\tR1"), [])
 # 列が足りない行は、照合に渡す前に retsu_busoku() が位置を返す(読めない式なら止めない)
 def retsu(*z):
     return G.retsu_busoku(G.load(src("bubun")), hyou("bubun") + [("A", x) for x in z])
