@@ -78,7 +78,6 @@ onaji("基準の上なのに 売れ と命じても通る", kekka("songiri", ato
 onaji("条件を別の語にした判断は、契約に当たらない", kekka("songiri", ato("songiri", UE, "『●基準内』_M ⇒ ●判断_M(売る ∣ ◫下落, τ2)")), NASHI)
 onaji("基準割れなのに 持て と命じても通る", kekka("songiri", kae("songiri", "【売れ】", "【持て】")), NASHI)
 onaji("判断の条件に、観測していない語を書いても通る", kekka("songiri", kae("songiri", "売る ∣ ●基準割れ", "売る ∣ ●大暴騰")), NASHI)
-onaji("1日目の見通しと逆の判断を3日目に書いても通る", kekka("songiri", kae("songiri", "●判断_M(売る ∣ ●基準割れ, τ3)", "●判断_M(持つ ∣ ●基準割れ, τ3)")), NASHI)
 onaji("条件の語は 比 と逆でも通る(損切り)",
       kekka("songiri", kae("songiri", WARE + "  『●基準割れ』_M ⇒ ●判断_M(売る ∣ ●基準割れ, τ3)", "③ 『●基準内』_M")), NASHI)
 onaji("誤字の語も通る", kekka("sashine", kae("sashine", "『●指値未達』", "『●指値味達』")), NASHI)
