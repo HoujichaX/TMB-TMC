@@ -453,15 +453,28 @@ def onaji_atai(a, b):
 FUTOUGOU = {">": {1}, "<": {-1}, "=": {0}, ">=": {0, 1}, "<=": {-1, 0}}
 HIKAKU = re.compile(r"([^<>=!]+)(<=|>=|<|>|=)([^<>=!]+)")
 
+def onaji_danmen_dake(n, dan):
+    """断面 dan と違うラベル(●x|τ2)の付いた所を取り除いた木を返す。"""
+    if isinstance(n, list): return [onaji_danmen_dake(x, dan) for x in n]
+    if not isinstance(n, tuple) or not n: return n
+    if n[0] == "断面" and str(n[2]) != dan: return ("除いた",)
+    return tuple(onaji_danmen_dake(x, dan) for x in n)
+
+
 def muki_awase(prog, hyou, muki):
     """帳簿の語と記録した向きが逆でないかを引き合わせる。違反ではなく食い違い。
 
     muki は対応表の行「語 <TAB> 不等号 <TAB> 名前」か「… <TAB> 名前,名前」。語も名前も表が持つ(07.txt:94 用途ごとに違う)。
-    語がどの対象のものかは ▽(●X…, ●X…) → 『●語』 の形から取る。ほかの書き方の語は見ない。
+    見る語は二通り。▽(●X…, ●X…) → 『●語』 の結果と、③ の行で自分の焦点場 『 』 に置いた ●語。
+    ほかの書き方の語(《 》、⟹ の先、〔 〕、○、別の断面のラベルを持つ語)は見ない。
+    ▽ の語がどの対象のものかは ▽ の項から取る。
+    ③ の語は対象を書かないので、同じ主体・同じ断面の記録票(値・比)に、表の行の名前のどちらかを持つ対象が
+    ちょうど一つある時だけ、その対象の 比 を読む(名前二つの行だけ)。二つ以上なら黙る。
+    限界: 語が指す対象の名前が記録票のその断面に無ければ、残った一つの対象と引き合わせる。
     名前一つ: ▽ が名指した二つの断面の 値 を比べる(第一項が後の断面。01.txt:129)。単位が違えば食い違い。
     名前二つ: その断面の 比 の不等号を読む。同じ量(名前の一つ目)を 値 で比べられた時は読まない。
     順が逆: ▽ の第二項の断面が、第一項より後に同じ主体の帳簿へ現れる。時刻の字面は比べない。
-    表にある語の ▽ だけに言い、その ▽ の向きは判定しない。帳簿に無い断面がある時は黙る。"""
+    順が逆は、表にある語の ▽ だけに言い、その ▽ の向きは判定しない。帳簿に無い断面がある時は黙る。"""
     out, hyo, ne = [], {}, {}                  # 語 → [(許す大小, 名前1, 名前2)]、語 → [(許す大小, 名前)]
     for z in muki:
         if not z.strip() or z.startswith("#"): continue
@@ -486,10 +499,31 @@ def muki_awase(prog, hyou, muki):
         m, na = HIKAKU.fullmatch(c[2]), [x.rsplit(".", 1) for x in c[3].split(",")]
         if not m or len(na) != 2 or any(len(x) != 2 for x in na) or na[0][0] != na[1][0]: continue
         hi.setdefault((me, c[1], na[0][0]), []).append((na[0][1], na[1][1], FUTOUGOU[m[2]], c[2]))
+    motsu = {}                                 # (主体, 断面) → 記録票の {(対象, 名前)}
+    for me, ln in hyou:
+        c = ln.split("\t")
+        if c[0] not in ("値", "比") or len(c) < (3 if c[0] == "値" else 4): continue
+        for z in (c[2:3] if c[0] == "値" else c[3].split(",")):
+            x = z.rsplit(".", 1)
+            if len(x) == 2: motsu.setdefault((me, c[1]), set()).add(tuple(x))
+    def hi_awase(me, sec, x, go, a, bb, yurusu):     # 対象 x の 比 の不等号を読む
+        for n1, n2, ookii, shiki in hi.get((me, sec, x), []):
+            if (n1, n2) == (a, bb): jissai = ookii
+            elif (n1, n2) == (bb, a): jissai = {-v for v in ookii}    # 左右が逆の書き方
+            else: continue
+            if not yurusu & jissai:
+                out.append(("向きが逆", go, f"{me} {sec}: 帳簿は {x} を {go} と書き、記録票の比は {shiki}({n1},{n2})"))
     for l in prog:
         w = l["枠"]
         if not w or w["契約"]: continue
-        for _, b in stmts(l["木"]):
+        for mark, b in stmts(l["木"]):
+            if mark == "③" and not T.dan(b) and b[0] != "非導出":     # 観測の行
+                for k, s, e in fields(onaji_danmen_dake(b, w["断面"])):
+                    if k != "『" or s not in (None, w["主体"]): continue
+                    for go in [y[2] for i in e for y in leaf(i) if y[1] == "●"]:
+                        for yurusu, a, bb in hyo.get(go, []):
+                            kouho = {x for x, ryou in motsu.get((w["主体"], w["断面"]), ()) if ryou in (a, bb)}
+                            if len(kouho) == 1: hi_awase(w["主体"], w["断面"], kouho.pop(), go, a, bb, yurusu)
             for d in T.dan(b):
                 if d["記号"] == "⟹": continue          # 時制写像の先は予測。記録した向きではない(08.txt:97)
                 if d["起点"][0] != "差分" or not isinstance(d["起点"][1], list): continue
@@ -520,13 +554,7 @@ def muki_awase(prog, hyou, muki):
                             out.append(("向きが逆", go, f"{w['主体']} {w['断面']}: 帳簿は {x} を {go} と書き、"
                                         f"記録票の {ryou} は {futa[1]} の {v0} から {futa[0]} の {v}"))
                     for yurusu, a, bb in ([] if gyaku else hyo.get(go, [])):
-                        if a in mita: continue
-                        for n1, n2, ookii, shiki in hi.get((w["主体"], w["断面"], x), []):
-                            if (n1, n2) == (a, bb): jissai = ookii
-                            elif (n1, n2) == (bb, a): jissai = {-v for v in ookii}    # 左右が逆の書き方
-                            else: continue
-                            if not yurusu & jissai:
-                                out.append(("向きが逆", go, f"{w['主体']} {w['断面']}: 帳簿は {x} を {go} と書き、記録票の比は {shiki}({n1},{n2})"))
+                        if a not in mita: hi_awase(w["主体"], w["断面"], x, go, a, bb, yurusu)
     return list(dict.fromkeys(out))
 
 
