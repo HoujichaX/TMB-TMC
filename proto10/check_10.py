@@ -67,6 +67,12 @@ onaji("算 の行の数", len([z for z in GYOU if z.startswith("算")]), 11)
 onaji("比 の行の数", len([z for z in GYOU if z.startswith("比")]), 16)
 onaji("▽ を書いた所の数", sum(nama(n).count("▽") for n in NAMAE), 9)
 onaji("形だけの題は残っていない", os.path.isdir(HERE + "/../proto06/sonota"), False)
+# 照合できる条件の語。表の「名前二つ」の語のうち、どれかの帳簿の ③ に書いてあるもの
+HYO = {z.split("\t")[0] for z in rd(HERE + "/muki.tsv").split("\n")
+       if z.strip() and not z.startswith("#") and len(z.split("\t")) == 3 and "," in z.split("\t")[2]}
+GO = [(n, g) for n in NAMAE for g in HYO
+      for _ in re.findall(rf"③ 『[^』]*●{re.escape(g)}[ 』]", nama(n))]
+onaji("③ に書いた照合できる語(語の数, か所)", (len({g for _, g in GO}), len(GO)), (14, 15))
 
 # ≟ の行の注記(当たり・外れ・同率)が、立てた予測の重みと合うか(check_05・check_08・check_09 と同じ)
 def chuki():
@@ -124,7 +130,7 @@ onaji("算 は 値 の代わりにならない(停止の超過分)",
       {"訳せていない", "値と計算が違う"})
 
 # ── 拾うもの: ③ で観測した条件の語と、同じ断面の 比(proto10/muki.tsv) ──
-# 語を逆の語に替える(記録票はそのまま)。13語・15か所の全部を一つずつ
+# 語を逆の語に替える(記録票はそのまま)。14語・15か所の全部を一つずつ
 for nm, n, a, b, kai in (("高値圏", "karauri", "●高値圏", "●安値圏", 2),
                          ("買い戻し損", "karauri", "●買い戻し損", "●買い戻し益", 1),
                          ("出来高急増", "uwasa", "●出来高急増", "●出来高並み", 1),
