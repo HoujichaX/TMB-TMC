@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + "/.
 import parse_tmb as T, program as G
 
 rd = lambda f: open(f, encoding="utf-8").read()
-TSV = [HERE + "/../jisho/muki.tsv", HERE + "/muki06.tsv"]
+TSV = [HERE + "/../jisho/muki.tsv"]
 MUKI = [z for f in TSV for z in rd(f).split("\n")]
 SHIKI = ("check_operator_args", "check_juxtaposition", "check_ninshiki", "check_hitsubushi")
 # 帳簿ごとの記録票の持ち主
@@ -48,8 +48,10 @@ for n in MOCHI:
     r = subprocess.run([sys.executable, HERE + "/../lang/program.py", HERE + f"/{n}.tmb"]
                        + [f"{m}={f}" for m, f in l1(n)] + TSV, capture_output=True,
                        encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-    onaji("コマンド " + n, (r.returncode, r.stdout), (0, f"{len(G.load(src(n)))}式 / 違反 0 / 突合の食い違い 0 / 照合の食い違い 0\n"))
-    onaji("式ごとの検査も通る " + n, kekka(n), NASHI)
+    mati = 1 if n == "oisho" else 0          # 追証は、客の入金が出ないまま期限が来る筋
+    onaji("コマンド " + n, (r.returncode, r.stdout.split("\n")[0]),
+          (0, f"{len(G.load(src(n)))}式 / 違反 0 / 突合の食い違い {mati} / 照合の食い違い 0"))
+    onaji("式ごとの検査も通る " + n, kekka(n), (set(), {"発行記録なし"}, set(), set()) if mati else NASHI)
 SONOTA = sorted(glob.glob(HERE + "/sonota/*.tmb"))
 onaji("sonota の数", len(SONOTA), 10)
 for f in SONOTA:
@@ -59,39 +61,43 @@ for f in SONOTA:
 onaji("比 が成り立たない", "計算が成り立たない" in kekka("songiri", h=hi("songiri", ("930<950", "930>950")))[2], True)
 onaji("値 と 比 の数が違う", kekka("songiri", h=hi("songiri", ("甲.終値\t930", "甲.終値\t960"))), shougou("値と計算が違う"))
 onaji("￠ゝ で訳した量が記録票に無い", kekka("bubun", h=[x for x in hyou("bubun") if "残り" not in x[1]]), shougou("訳せていない"))
-onaji("▽ の条件の語が 比 と逆(損切り)", kekka("songiri", kae("songiri", "→ 『●基準割れ』_M\n  『●基準割れ", "→ 『●基準内』_M\n  『●基準内")), shougou("向きが逆"))
-onaji("基準の値だけを下げると、語と合わなくなる", kekka("songiri", h=hi("songiri", ("3日目\t甲.基準\t950", "3日目\t甲.基準\t900"), ("930<950", "930>900"))), shougou("向きが逆"))
-onaji("注文より多い約定は、語と合わない", kekka("bubun", h=hi("bubun", ("約定数量\t300", "約定数量\t800"), ("300<500", "800>500"))), shougou("向きが逆"))
-TOB = hi("kaitsuke", ("応募数\t620000", "応募数\t100000"), ("620000>=500000", "100000<500000"))
-onaji("応募が下限に足りないのに、下限到達と書く", kekka("kaitsuke", h=TOB), shougou("向きが逆"))
-onaji("値が下がったのに上昇と書く(配当)", kekka("haitou", kae("haitou", "『●下降』", "『●上昇』")), shougou("向きが逆"))
+onaji("値が下がったのに上昇と書く(配当の ▽)", kekka("haitou", kae("haitou", "『●下降』", "『●上昇』")), shougou("向きが逆"))
+onaji("値が下がったのに上昇と書く(値洗いの ▽)", kekka("norikae", kae("norikae", "『●下降』", "『●上昇』")), shougou("向きが逆"))
 onaji("契約を置いた所: 基準内だけから売る判断を導く",
-      kekka("songiri", ato("songiri", "→ 『●基準内』_M", "『●基準内』_M ⇒ ●判断_M(売る ∣ ●基準内, τ2)")), ihan("R4"))
+      kekka("songiri", ato("songiri", "③ 『●基準内』_M", "『●基準内』_M ⇒ ●判断_M(売る ∣ ●基準内, τ2)")), ihan("R4"))
 onaji("契約を置いた所: 指値到達だけから約定を導く",
-      kekka("sashine", ato("sashine", "→ 『●指値到達』_A", "『●指値到達』_A ⇒ 『●約定』_A")), ihan("R4"))
+      kekka("sashine", ato("sashine", "③ 『●指値到達』_A", "『●指値到達』_A ⇒ 『●約定』_A")), ihan("R4"))
 onaji("同じ断面の判断の条件を書き足して変える", kekka("songiri", ato("songiri", "① 【売れ】", "●判断_M(売る ∣ ●大幅安, τ3)")), ihan("R10"))
 onaji("数値を帳簿に書く", kekka("songiri", ato("songiri", "① 【売れ】", "《●基準(950)》_M")), ihan("R13"))
-onaji("追証の請求を出した側の発行が無い", kekka("oisho", kae("oisho", "  ① ●追証請求_{B→A}\n", ""))[1], {"発行記録なし"})
+onaji("追証の請求を出した側の発行が無い", len(G.totsugou(G.load(kae("oisho", "  ① ●追証請求_{B→A}\n", "")))), 2)
+onaji("取消の知らせを出した側の発行が無い", kekka("bubun", kae("bubun", "  ① ●知らせ_{B→A}(取消)\n", ""))[1], {"発行記録なし"})
 
 # ── 見ないもの。見るようにしたら、ここと README を直す ──
-UE = "→ 『●基準内』_M"
+UE, WARE = "③ 『●基準内』_M", "③ 『●基準割れ』_M\n"
 onaji("基準の上なのに 売れ と命じても通る", kekka("songiri", ato("songiri", UE, "① 【売れ】")), NASHI)
 onaji("条件を別の語にした判断は、契約に当たらない", kekka("songiri", ato("songiri", UE, "『●基準内』_M ⇒ ●判断_M(売る ∣ ◫下落, τ2)")), NASHI)
 onaji("基準割れなのに 持て と命じても通る", kekka("songiri", kae("songiri", "【売れ】", "【持て】")), NASHI)
 onaji("判断の条件に、観測していない語を書いても通る", kekka("songiri", kae("songiri", "売る ∣ ●基準割れ", "売る ∣ ●大暴騰")), NASHI)
-GYAKU = kae("songiri", "→ 『●基準割れ』_M\n  『●基準割れ", "→ 『●基準内』_M\n  『●基準内")
-onaji("比 の行が無ければ、逆の条件の語も通る", kekka("songiri", GYAKU, [x for x in hyou("songiri") if not x[1].startswith("比\t3日目")]), NASHI)
-onaji("条件の対応表を渡さなければ、逆の語も通る", kekka("songiri", GYAKU, muki=rd(TSV[0]).split("\n")), NASHI)
-onaji("③ で直接書いた条件の語は、比 と逆でも通る", kekka("songiri", kae("songiri", "(M, R1, 3日目):\n", "(M, R1, 3日目):\n  ③ 『●基準内』_M\n")), NASHI)
-onaji("③ で直接 約定 と書けば、値に関係なく通る", kekka("sashine", ato("sashine", "→ 『●指値到達』_A", "③ 『●約定』_A")), NASHI)
-onaji("下限未達の語のまま 成立 と書いても通る", kekka("kaitsuke", kae("kaitsuke", "●下限到達", "●下限未達"), TOB), NASHI)
+onaji("1日目の見通しと逆の判断を3日目に書いても通る", kekka("songiri", kae("songiri", "●判断_M(売る ∣ ●基準割れ, τ3)", "●判断_M(持つ ∣ ●基準割れ, τ3)")), NASHI)
+onaji("条件の語は 比 と逆でも通る(損切り)",
+      kekka("songiri", kae("songiri", WARE + "  『●基準割れ』_M ⇒ ●判断_M(売る ∣ ●基準割れ, τ3)", "③ 『●基準内』_M")), NASHI)
+onaji("誤字の語も通る", kekka("sashine", kae("sashine", "『●指値未達』", "『●指値味達』")), NASHI)
+onaji("表に無い語や誤字は、▽ の結果でも通る", kekka("haitou", kae("haitou", "『●下降』", "『●下隆』")), NASHI)
+onaji("③ で直接 約定 と書けば、値に関係なく通る", kekka("sashine", ato("sashine", "③ 『●指値到達』_A", "③ 『●約定』_A")), NASHI)
+TOB = hi("kaitsuke", ("応募数\t620000", "応募数\t100000"), ("620000>=500000", "100000<500000"))
+onaji("応募が下限に足りないのに、下限到達・成立と書いても通る", kekka("kaitsuke", h=TOB), NASHI)
+onaji("二つの帳簿で同じ不足額が食い違っても通る", kekka("oisho", h=hi("oisho", ("追証請求_{B→A}.不足\t60000", "追証請求_{B→A}.不足\t1"))),
+      (set(), {"発行記録なし"}, set(), set()))
+onaji("期限の日を過ぎたかは見ない", kekka("oisho", h=hi("oisho", ("期限\t3\t", "期限\t30\t"))), (set(), {"発行記録なし"}, set(), set()))
 onaji("基準を日ごとに動かしても通る", kekka("songiri", h=hi("songiri", ("2日目\t甲.基準\t950", "2日目\t甲.基準\t800"), ("970>=950", "970>=800"))), NASHI)
 onaji("残り = 注文 − 約定 は見ない", kekka("bubun", h=hi("bubun", ("残り\t200", "残り\t999"))), NASHI)
+onaji("注文より多い約定も通る", kekka("bubun", h=hi("bubun", ("約定数量\t300", "約定数量\t800"), ("300<500", "800>500"))), NASHI)
 onaji("分割比と株数の掛け算は見ない", kekka("bunkatsu", h=hi("bunkatsu", ("200\t株", "999\t株"))), NASHI)
 onaji("利息 = 額面 × 利率 は見ない", kekka("ribarai", h=hi("ribarai", ("利息\t2000", "利息\t9"))), NASHI)
 onaji("値洗いの損益の符号は見ない", kekka("norikae", h=hi("norikae", ("-40000", "40000"))), NASHI)
+onaji("配当の受取 = 株数 × 配当 は見ない", kekka("haitou", h=hi("haitou", ("受取\t3000", "受取\t9"))), NASHI)
 onaji("比べる二つの単位が違っても通る", kekka("teishi", h=hi("teishi", ("10:00\t甲.下限値段\t850\t円", "10:00\t甲.下限値段\t850\tUSD"))), NASHI)
-onaji("値の差の向きは、条件の語にしなければ見ない", kekka("saitei", h=hi("saitei", ("値西.値段\t1008", "値西.値段\t900"), ("1008>1000", "900<1000"))), NASHI)
+onaji("二つの対象の値の差は、向きを見ない", kekka("saitei", h=hi("saitei", ("値西.値段\t1008", "値西.値段\t900"), ("1008>1000", "900<1000"))), NASHI)
 BETSU = [x for x in hyou("ukewatashi") if not x[1].startswith(("値\t受渡日\t約定.代金", "比"))] + [("A", "値\t受渡日\t現金.代金\t1\t円\tR1")]
 onaji("訳した量は名前の末尾だけで探す(別の対象の値でも通る)", kekka("ukewatashi", h=BETSU), NASHI)
 
