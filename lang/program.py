@@ -468,8 +468,8 @@ def muki_awase(prog, hyou, muki):
     見る語は二通り。▽(●X…, ●X…) → 『●語』 の結果と、③ の行で自分の焦点場 『 』 に置いた ●語。
     ほかの書き方の語(《 》、⟹ の先、〔 〕、○、別の断面のラベルを持つ語)は見ない。
     ▽ の語がどの対象のものかは ▽ の項から取る。
-    ③ の語は対象を書かないので、同じ主体・同じ断面の記録票(値・比)に、表の行の名前のどちらかを持つ対象が
-    ちょうど一つある時だけ、その対象の 比 を読む(名前二つの行だけ)。二つ以上なら黙る。
+    ③ の語は対象を書かないので、同じ主体・同じ断面の記録票(値・比)に、その語の全部の行の名前のどれかを持つ
+    対象がちょうど一つある時だけ、その対象の 比 を読む(名前二つの行だけ)。二つ以上なら黙る。
     限界: 語が指す対象の名前が記録票のその断面に無ければ、残った一つの対象と引き合わせる。
     名前一つ: ▽ が名指した二つの断面の 値 を比べる(第一項が後の断面。01.txt:129)。単位が違えば食い違い。
     名前二つ: その断面の 比 の不等号を読む。同じ量(名前の一つ目)を 値 で比べられた時は読まない。
@@ -517,13 +517,16 @@ def muki_awase(prog, hyou, muki):
         w = l["枠"]
         if not w or w["契約"]: continue
         for mark, b in stmts(l["木"]):
-            if mark == "③" and not T.dan(b) and b[0] != "非導出":     # 観測の行
+            if mark == "③":     # 観測の行。矢印のある式は fields() が中を読まないので入らない
                 for k, s, e in fields(onaji_danmen_dake(b, w["断面"])):
                     if k != "『" or s not in (None, w["主体"]): continue
                     for go in [y[2] for i in e for y in leaf(i) if y[1] == "●"]:
-                        for yurusu, a, bb in hyo.get(go, []):
-                            kouho = {x for x, ryou in motsu.get((w["主体"], w["断面"]), ()) if ryou in (a, bb)}
-                            if len(kouho) == 1: hi_awase(w["主体"], w["断面"], kouho.pop(), go, a, bb, yurusu)
+                        gyou = hyo.get(go, [])             # 対象は語ごとに、表の全部の行の候補を合わせて数える
+                        na = {n for _, a, bb in gyou for n in (a, bb)}
+                        kouho = {x for x, ryou in motsu.get((w["主体"], w["断面"]), ()) if ryou in na}
+                        if len(kouho) != 1: continue
+                        x = kouho.pop()
+                        for yurusu, a, bb in gyou: hi_awase(w["主体"], w["断面"], x, go, a, bb, yurusu)
             for d in T.dan(b):
                 if d["記号"] == "⟹": continue          # 時制写像の先は予測。記録した向きではない(08.txt:97)
                 if d["起点"][0] != "差分" or not isinstance(d["起点"][1], list): continue
