@@ -14,7 +14,8 @@ for f in lang/test_kouzou.py \
          setsuzoku/check_ba.py setsuzoku/check_honyaku.py \
          tests/final_check.py sousetsu/check_tau.py sousetsu/check_ring.py \
          proto/check_01f.py proto02/check_02e.py proto04/check_04.py proto05/check_05.py \
-         proto06/check_06.py proto07/check_07.py proto08/check_08.py proto09/check_09.py
+         proto06/check_06.py proto07/check_07.py proto08/check_08.py proto09/check_09.py \
+         proto10/check_10.py
 do
   rc=0
   out=$(python3 "$f") || rc=$?

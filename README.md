@@ -10,6 +10,7 @@ proto06/     試作06(架空の金融。数量と条件を記録票に置く)
 proto07/     試作07(架空の市場。中継・取り付け・不在・集まり)
 proto08/     試作08(架空の市場。約定・受け渡し・信用ほか。「金融市場はどこまで書けるか」の表)
 proto09/     試作09(架空の市場。増資・合併・社債・貸株の料・成行注文・手数料と税・銀行間の連鎖・決算・為替)
+proto10/     試作10(架空の市場。空売り・噂と否定・上場廃止・違う読み・為替介入・債務不履行・統計の訂正・障害)
 proto03/     試作03。三主体の協働を TMB で書いたプログラム(03-A〜H)
 setsuzoku/   TMC(三言語)と、外部の実行環境との接続試験
 jisho/       Layer2 の辞書(機械・生活)と差し替え試験
@@ -32,6 +33,7 @@ python3 lang/program.py jisho/kikai.tmb proto03/03a.tmb   # 辞書を差し込�
 python3 lang/program.py proto04/kabu.tmb A=proto04/kabu.l1 jisho/muki.tsv   # 記録票と対応表も照合する
 python3 lang/program.py proto05/kabu.tmb A=proto05/kabu.l1 jisho/muki.tsv   # 一日を10分ごとに書いた架空の株(rounds/13.md)
 python3 lang/program.py proto09/tesuryo.tmb A=proto09/tesuryo_A.l1 jisho/muki.tsv proto09/muki.tsv   # 手数料と税。算 の三項の引き算
+python3 lang/program.py proto10/teisei.tmb A=proto10/teisei_A.l1 jisho/muki.tsv proto10/muki.tsv     # 統計の訂正。▽ が見るのは「発表された数」の動き
 python3 lang/measure.py                        # 原典に対する文法の被覆率
 ```
 

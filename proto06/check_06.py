@@ -56,10 +56,13 @@ for n in MOCHI:
     onaji("コマンド " + n, (r.returncode, r.stdout.split("\n")[0]),
           (0, f"{len(G.load(src(n)))}式 / 違反 0 / 突合の食い違い {mati} / 照合の食い違い 0"))
     onaji("式ごとの検査も通る " + n, kekka(n), (set(), {"発行記録なし"}, set(), set()) if mati else NASHI)
-SONOTA = sorted(glob.glob(HERE + "/sonota/*.tmb"))
-onaji("sonota の数", len(SONOTA), 10)
-for f in SONOTA:
-    onaji("形が通る(違反0) " + os.path.basename(f), G.check(G.load(rd(f))), [])
+# 第25回で sonota/(形だけの10題)を無くした。10・11 は proto08(kinri・houkai)、
+# 04・07・13・15・26・28・33・34 は proto10 に、記録票つきで書き直した
+onaji("sonota は無い", os.path.isdir(HERE + "/sonota"), False)
+onaji("書き直した先がある", [os.path.isfile(HERE + f"/../{p}") for p in
+                        ("proto08/kinri.tmb", "proto08/houkai.tmb", "proto10/karauri.tmb", "proto10/uwasa.tmb",
+                         "proto10/haishi.tmb", "proto10/yomi.tmb", "proto10/kainyuu.tmb", "proto10/furikou.tmb",
+                         "proto10/teisei.tmb", "proto10/shougai.tmb")], [True] * 10)
 
 # ── 拾うもの ──
 onaji("比 が成り立たない", "計算が成り立たない" in kekka("songiri", h=hi("songiri", ("930<950", "930>950")))[2], True)
