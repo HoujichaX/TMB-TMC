@@ -4,16 +4,16 @@
 
 (A, R1, τ1):
   ③ 『●甲 ●乙 ●丙 ●持ち高』_A
-  ●甲 ￠(Layer1)ゝ x → 終値[JPY]
-  ●乙 ￠(Layer1)ゝ x → 終値[JPY]
-  ●丙 ￠(Layer1)ゝ x → 終値[JPY]
+  ●甲 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
+  ●乙 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
+  ●丙 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
   ●持ち高 ￠(Layer1)ゝ x → (評価額[JPY] ; 基準額[JPY])
 
 (A, R1, τ2):
   ③ 『●甲 ●乙 ●丙 ●持ち高』_A
-  ●甲 ￠(Layer1)ゝ x → 終値[JPY]
-  ●乙 ￠(Layer1)ゝ x → 終値[JPY]
-  ●丙 ￠(Layer1)ゝ x → 終値[JPY]
+  ●甲 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
+  ●乙 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
+  ●丙 ￠(Layer1)ゝ x → (終値[JPY] ; 株数[kabu])
   ●持ち高 ￠(Layer1)ゝ x → (評価額[JPY] ; 基準額[JPY])
   ▽^{(A,R1,τ2)}(●甲|τ2, ●甲|τ1) → 『●下降』_A
   ▽^{(A,R1,τ2)}(●乙|τ2, ●乙|τ1) → 『●上昇』_A

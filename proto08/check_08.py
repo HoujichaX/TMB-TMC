@@ -99,6 +99,7 @@ onaji("受ける前に渡したと書いても通る(順は見ない)",
 onaji("同じ相手の別の取引が届いていれば、待ちは突合に出ない",
       kekka("watashi", ato("watashi", "  《◫株_{F→K}》_K", "《◫株_{S→K}(取引丙)》_K"))[1], MATI)
 onaji("差益 = 値の差 × 株数 − 利息 は見ない", shougou("shinyou", h=hi("shinyou", ("受取\t7700", "受取\t9"))), set())
+onaji("二つの帳簿で受取の額が食い違っても通る", shougou("shinyou", h=[(m, z.replace("受取\t7700", "受取\t1") if m == "A" else z) for m, z in hyou("shinyou")]), set())
 onaji("指数 = 銘柄の加重 は見ない", shougou("shisu", h=hi("shisu", ("指数.値\t1960", "指数.値\t1"))), set())
 onaji("片側の注文だけ出しても通る", kekka("katagawa", kae("katagawa", "  ① ●注文_{A→西}(売り)\n", ""))[0], set())
 onaji("合計と内訳が合わなくても通る", shougou("bunsan", h=hi("bunsan", ("τ1\t持ち高.評価額\t170000", "τ1\t持ち高.評価額\t1"))), set())
