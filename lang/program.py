@@ -189,7 +189,7 @@ def check(prog, off=()):
                 if w["辞書"]:
                     if b[0] != "命名流": ng("R8", line, "辞書に 〘 〙 =: 以外の主張がある")
                     for x in suji(b):
-                        ng("R13", line, f"数値 {x} を流れに書いた。⤊(3.8) のような密輸入はしない(04.txt:181)")
+                        ng("R13", line, f"数値 {x} を流れに書いた。⤊(3.8) のような密輸入はしない(04.txt:179-180)")
                 elif b[0] != "非導出": ng("R8", line, "契約に ↛ 以外の主張がある")
             continue
         me = w["主体"]; M = mita.setdefault(me, []); K = tatta.setdefault(me, []); X = kieta.setdefault(me, set())

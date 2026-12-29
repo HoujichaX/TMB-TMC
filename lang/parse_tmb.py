@@ -627,7 +627,7 @@ ARG_OK = {
     "￥": "飽和の上限",                   # 05.txt:52
 }
 # 位相の値に対する増分を引数に取ることは禁じられている。
-#   04.txt:181 ここに数値(3.8 や x)は一切現れない。⤊(3.8) のような密輸入はしない
+#   04.txt:179-180 ここに数値(3.8 や x)は一切現れない。⤊(3.8) のような密輸入はしない
 ARG_FORBIDDEN = set("⤋⤊↻↺✧⊝∎⊗⁂〆҈@⊙⊡✓★☒↯")
 # ⊚ は前置き(PREFIX)なので 作用 ノードを作らず、check_operator_args に
 # 到達しない。後置きに誤分類していた頃の残りだったので外した。
@@ -645,7 +645,7 @@ def check_operator_args(tree, path="式"):
             if mode is not None and op in ARG_FORBIDDEN:
                 issues.append(
                     f"{path}: {op} は引数を取れない——位相の値への増分の密輸入"
-                    f"(04.txt:181)。￠(Layer1) で降り ゝ で翻訳し Layer1 で計算する")
+                    f"(04.txt:179-180)。￠(Layer1) で降り ゝ で翻訳し Layer1 で計算する")
             walk(inner, path + f"/{op}")
             return
         for k, c in enumerate(n):
