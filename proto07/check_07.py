@@ -58,6 +58,10 @@ onaji("未確定な命題を値にできない", ihan("chuukei", d_ni("《◫[�
 onaji("受け取った字面が送った字面と違うと出る",
       {k for k, _ in tsui("chuukei", kae("chuukei", "③ 『●知らせ_{A→B}(●知らせ_{X→A}(損失))』_B", "③ 『●知らせ_{A→B}(損失)』_B"))},
       {"発行記録なし", "受領記録なし"})
+OKURI = "●知らせ_{B→D}(●知らせ_{A→B}(●知らせ_{X→A}(損失)))"
+onaji("中継者が内側を変えて送り直すと、区間ごとの字面は合うので通る(穴)",
+      (SRC["chuukei"].count(OKURI) >= 2, kekka("chuukei", SRC["chuukei"].replace(OKURI, OKURI.replace("(損失)", "(倒産)")))),
+      (True, (set(), MOTO["chuukei"], set(), set())))
 # 段数。知らせの包みの深さと記録票の値が合うことは、この試験で見る。検査器は見ない
 def dansuu(src, sate, nm):
     """src の中で、sate が受け取った nm の知らせの包みの段数。"""
@@ -119,6 +123,7 @@ onaji("停止中に 《◫買い手》 と書いても通る(軟い・硬いは�
 onaji("停止中に売り注文を出しても、自分の帳簿では通る(穴)", ihan("fuzai", t_ni("① ●注文_{A→取引所}(停止中の売り)")), set())
 onaji("その注文は、取引所に受領が無いと出る", {k for k, _ in tsui("fuzai", t_ni("① ●注文_{A→取引所}(停止中の売り)"))}, {"受領記録なし"})
 onaji("《⊘買い手》 は黙って通る(穴)", ihan("fuzai", t_ni("《⊘買い手》_A")), set())
+onaji("③ に ⊘買い手 を直接書くと通る(穴)", ihan("fuzai", t_ni("③ 『⊘買い手』_A")), set())
 onaji("主体で相対化した ⊘ は、確定として書くと根拠が要る", ihan("fuzai", t_ni("〘F_A〙⊘買い手")), {"R9"})
 
 # ── 集まり ──
